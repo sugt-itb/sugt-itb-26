@@ -143,11 +143,11 @@ export {
   type SetAssessmentCompletionResult,
 } from "./assessment-completion";
 export {
-  pretestEditorData,
-  type PretestCluster,
-  type PretestEditorData,
-  type PretestSchool,
-} from "./pretest-editor";
+  assessmentEditorData,
+  type AssessmentCluster,
+  type AssessmentEditorData,
+  type AssessmentSchool,
+} from "./assessment-editor";
 export {
   addChecklistItem,
   createPreparationCard,

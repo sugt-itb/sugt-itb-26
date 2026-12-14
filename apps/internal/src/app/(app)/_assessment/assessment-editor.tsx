@@ -1,6 +1,10 @@
 "use client";
 
-import type { PretestEditorData, PretestSchool } from "@sugt/db/queries";
+import type {
+  AssessmentEditorData,
+  AssessmentSchool,
+  SetAssessmentCompletionResult,
+} from "@sugt/db/queries";
 import { Checkbox } from "@sugt/ui/components/checkbox";
 import { Input } from "@sugt/ui/components/input";
 import {
@@ -13,25 +17,35 @@ import {
 } from "@sugt/ui/components/table";
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 
-import { setPretestCompletionAction } from "./actions";
 import {
   columnKey,
   completionKey,
   completionKeySet,
   groupSchoolsByCluster,
-  PRETEST_COLUMNS,
-  type PretestColumn,
-} from "./pretest-derive";
+  ASSESSMENT_COLUMNS,
+  type AssessmentBoxInput,
+  type AssessmentColumn,
+} from "./assessment-derive";
 
 /**
- * **The `/pretest` editor grid** — one row per School under its Cluster heading, four Pretest
+ * **The `/pretest` and `/posttest` editor grid** — one row per School under its Cluster heading, four
  * checkboxes each (STEM·Siswa, STEM·GTK-MS, Research·Siswa, Research·GTK-MS), a name-search box
  * above. Each toggle writes on its own through the grant-gated Server Action, optimistically, with
  * no bulk save — the same `useOptimistic` + `useTransition` shape as `GrantToggles` on the roster:
- * the box flips at once, and the action's `revalidatePath("/pretest")` re-reads the true rows so the
- * optimistic set falls back to them. Presence of a completion = ticked; un-ticking removes it.
+ * the box flips at once, and the action's `revalidatePath` of its own route re-reads the true rows so
+ * the optimistic set falls back to them. Presence of a completion = ticked; un-ticking removes it.
+ *
+ * It does not know which assessment it edits: the page hands it that kind's completions and
+ * `setCompletion`, the route's own Server Action, which fixes the kind (#578).
  */
-function PretestEditor({ clusters, schools, completions }: PretestEditorData) {
+function AssessmentEditor({
+  clusters,
+  schools,
+  completions,
+  setCompletion,
+}: AssessmentEditorData & {
+  setCompletion: (input: AssessmentBoxInput) => Promise<SetAssessmentCompletionResult>;
+}) {
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [, startToggle] = useTransition();
@@ -49,14 +63,14 @@ function PretestEditor({ clusters, schools, completions }: PretestEditorData) {
     [clusters, schools, search],
   );
 
-  function toggle(school: PretestSchool, column: PretestColumn, next: boolean) {
+  function toggle(school: AssessmentSchool, column: AssessmentColumn, next: boolean) {
     const key = completionKey(school.id, column.stream, column.participantType);
     startToggle(async () => {
       // Inside the transition so the flip and the pending state are one update, then the action —
       // its `revalidatePath` re-reads the real rows and `useOptimistic` falls back to them.
       setDone({ key, done: next });
       try {
-        await setPretestCompletionAction({
+        await setCompletion({
           schoolId: school.id,
           stream: column.stream,
           participantType: column.participantType,
@@ -89,7 +103,7 @@ function PretestEditor({ clusters, schools, completions }: PretestEditorData) {
         <TableHeader>
           <TableRow>
             <TableHead>Sekolah</TableHead>
-            {PRETEST_COLUMNS.map((column) => (
+            {ASSESSMENT_COLUMNS.map((column) => (
               <TableHead
                 key={columnKey(column)}
                 className="text-center whitespace-nowrap"
@@ -103,7 +117,7 @@ function PretestEditor({ clusters, schools, completions }: PretestEditorData) {
           {groups.length === 0 ? (
             <TableRow>
               <TableCell
-                colSpan={PRETEST_COLUMNS.length + 1}
+                colSpan={ASSESSMENT_COLUMNS.length + 1}
                 className="text-center text-sm text-muted-foreground"
               >
                 Tidak ada sekolah yang cocok.
@@ -134,15 +148,15 @@ function ClusterGroup({
   onToggle,
 }: {
   name: string;
-  schools: PretestSchool[];
+  schools: AssessmentSchool[];
   done: Set<string>;
-  onToggle: (school: PretestSchool, column: PretestColumn, next: boolean) => void;
+  onToggle: (school: AssessmentSchool, column: AssessmentColumn, next: boolean) => void;
 }) {
   return (
     <>
       <TableRow className="bg-muted/50 hover:bg-muted/50">
         <TableCell
-          colSpan={PRETEST_COLUMNS.length + 1}
+          colSpan={ASSESSMENT_COLUMNS.length + 1}
           className="font-medium text-muted-foreground"
         >
           {name}
@@ -151,7 +165,7 @@ function ClusterGroup({
       {schools.map((school) => (
         <TableRow key={school.id}>
           <TableCell className="font-medium">{school.name}</TableCell>
-          {PRETEST_COLUMNS.map((column) => {
+          {ASSESSMENT_COLUMNS.map((column) => {
             const key = completionKey(school.id, column.stream, column.participantType);
             return (
               <TableCell
@@ -174,4 +188,4 @@ function ClusterGroup({
   );
 }
 
-export { PretestEditor };
+export { AssessmentEditor };

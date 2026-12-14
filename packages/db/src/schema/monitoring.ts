@@ -94,14 +94,14 @@ export const preparationChecklistItem = pgTable(
 );
 
 /**
- * **Pretest/Posttest completion** — one row per box on the `/monitoring` Pretest tracker, at the
+ * **Pretest/Posttest completion** — one row per box on the `/pretest` and `/posttest` grids, at the
  * grain **(School × Stream × participant-type × kind)** (ticket #246,
  * [ADR-0031](../../../../docs/adr/0031-pretest-posttest-completion-is-tracked-as-delivery-not-outcomes.md)).
  *
  * **Presence of a row *is* "done".** There is no `done` column and no `recorded_at`/`recorded_by`:
  * a completion is a bare tuple, ticking a box inserts it and un-ticking deletes it. This records
- * *whether* a Pretest was administered to a cohort at a School (yes/no), never scores or outcomes —
- * so it stays delivery tracking under ADR-0009, not outcome tracking.
+ * *whether* a Pretest or Posttest was administered to a cohort at a School (yes/no), never scores or
+ * outcomes — so it stays delivery tracking under ADR-0009, not outcome tracking.
  *
  * The denominator for any progress reading is **always all 47 Schools**, derived from
  * `schools.length` and never stored — the same "X / 47" pattern as `aggregates.ts`,
@@ -109,8 +109,8 @@ export const preparationChecklistItem = pgTable(
  *
  * The unique constraint gives one row per box; the three CHECKs mirror the domain consts
  * (`STREAMS`, `PRETEST_PARTICIPANT_TYPES`, `ASSESSMENT_KINDS`) character for character, exactly as
- * `person_grant_grant_check` mirrors `GRANTS`. `posttest` is a legal `kind` from the start though no
- * UI surfaces it yet, so surfacing it later is a UI-only change rather than a migration.
+ * `person_grant_grant_check` mirrors `GRANTS`. `/pretest` writes `pretest` rows and
+ * `/posttest` writes `posttest` ones (#578).
  */
 export const assessmentCompletion = pgTable(
   "assessment_completion",

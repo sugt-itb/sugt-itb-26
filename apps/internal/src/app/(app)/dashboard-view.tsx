@@ -37,14 +37,14 @@ export function DashboardView({
   luring,
   daring,
   pretestTable,
-  postestTable,
+  posttestTable,
 }: {
   activitiesPercent: number;
   summary: ProgressSummary;
   luring: PivotTable;
   daring: PivotTable;
   pretestTable: PivotTable;
-  postestTable: PivotTable;
+  posttestTable: PivotTable;
 }) {
   return (
     <div className="flex flex-col gap-6 px-4 py-6 sm:px-7">
@@ -91,16 +91,16 @@ export function DashboardView({
         />
       </div>
 
-      {/* The two assessment tables — Klaster rows, Stream ∙ Peserta columns (#313). Postest reads
-          all `0/Y` until posttest data-entry lands; the surface is honest by construction. */}
+      {/* The two assessment tables — Klaster rows, Stream ∙ Peserta columns (#313), one per
+          kind, filled in on `/pretest` and `/posttest`. */}
       <div className="flex flex-col gap-6 md:grid md:grid-cols-2 md:items-start">
         <MatrixCard
           title="Pretest Terlaksana"
           table={pretestTable}
         />
         <MatrixCard
-          title="Postest Terlaksana"
-          table={postestTable}
+          title="Posttest Terlaksana"
+          table={posttestTable}
         />
       </div>
     </div>
