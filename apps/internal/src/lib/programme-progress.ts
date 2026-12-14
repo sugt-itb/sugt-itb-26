@@ -39,10 +39,7 @@ export type ProgrammeProgress = {
   online: Fraction;
   /** Schools with all four Pretest boxes ticked, over the School count (#551). */
   pretest: Fraction;
-  /**
-   * Schools with all four Posttest boxes ticked, over the School count — an honest 0 until posttest
-   * rows exist.
-   */
+  /** Schools with all four Posttest boxes ticked, over the School count. */
   posttest: Fraction;
 };
 
@@ -87,12 +84,12 @@ export function assessmentBoxesBySchool(
 
 /**
  * The **all-or-nothing** assessment units one School has earned (ADR-0031/#249). The rule itself
- * lives in `hasAssessmentUnit`, below, which `assessmentProgress` shares (#551). It earns one unit for a kind only when **all four** of that kind's boxes
- * (STREAMS × PRETEST_PARTICIPANT_TYPES) are present; three of four contributes nothing. Written
- * generically over `ASSESSMENT_KINDS`, so **posttest is already counted** — it simply stays 0 until
- * posttest rows exist, which is what caps the KPI near 90% this iteration. The unique constraint on
- * the completion row means a `(school, kind)` count of `BOXES_PER_ASSESSMENT_UNIT` is exactly "all
- * four distinct boxes", so a plain tally is the rollup.
+ * lives in `hasAssessmentUnit`, below, which `assessmentProgress` shares (#551). It earns one unit
+ * for a kind only when **all four** of that kind's boxes (STREAMS × PRETEST_PARTICIPANT_TYPES) are
+ * present; three of four contributes nothing. Written generically over `ASSESSMENT_KINDS`, so
+ * pretest and posttest follow the one rule. The unique constraint on the completion row means a
+ * `(school, kind)` count of `BOXES_PER_ASSESSMENT_UNIT` is exactly "all four distinct boxes", so a
+ * plain tally is the rollup.
  */
 function assessmentUnits(boxes: AssessmentBoxes): number {
   return ASSESSMENT_KINDS.filter((kind) => hasAssessmentUnit(boxes, kind)).length;
@@ -148,8 +145,7 @@ export function deliveryProgress(
  * unit — **all four** `STREAMS × PRETEST_PARTICIPANT_TYPES` boxes ticked, the all-or-nothing rule
  * Kegiatan terlaksana and `/sekolah` use (ADR-0031) — over `schoolCount`. A School with three of
  * four boxes counts nothing, so the percent and the card's "{n}/{school count} sekolah" line always
- * agree. Posttest stays 0% until posttest rows exist, by construction. Guards a 0-School
- * denominator at 0%.
+ * agree. Guards a 0-School denominator at 0%.
  */
 export function assessmentProgress(
   completions: AssessmentCompletion[],
@@ -166,9 +162,8 @@ export function assessmentProgress(
 /**
  * Every progress figure, from the delivery rows and the completion rows (#503). `deriveDashboard`
  * and the Unified Dashboard's summary route both take their counts and percentages from here, so
- * the two cannot disagree. Every denominator is the always-47 School count
- * times a programme constant, or the School count itself for pretest and posttest; posttest is
- * honestly 0 until posttest rows exist.
+ * the two cannot disagree. Every denominator is the always-47 School count times a programme
+ * constant, or the School count itself for pretest and posttest.
  */
 export function deriveProgress(
   data: Pick<ProgrammeDelivery, "schools" | "sessions">,

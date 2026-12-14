@@ -3,6 +3,7 @@ import {
   Boxes,
   CalendarDays,
   ClipboardCheck,
+  ClipboardList,
   Gauge,
   Landmark,
   LayoutDashboard,
@@ -65,9 +66,9 @@ export type VisibleNavItem = NavItem & { badge: boolean };
  * data layer, which is issue #25 rather than this shell.
  *
  * `daringEditorOnly` is a second, narrower dimension beside `staffOnly` (ADR-0028): a link shown only to a
- * Daring Editor (an Administrator implies it). `/pretest` carries it — its page `forbidden()`s a
- * non-holder, so linking a screen that would refuse them is the same "worse than no link" rule the
- * Staff-only entries follow. The shell resolves the Grant once and passes the boolean down.
+ * Daring Editor (an Administrator implies it). `/pretest` and `/posttest` carry it — each page
+ * `forbidden()`s a non-holder, so linking a screen that would refuse them is the same "worse than no
+ * link" rule the Staff-only entries follow. The shell resolves the Grant once and passes the boolean down.
  *
  * `dashboardView` is a third such dimension (#322): the `/` link is shown only when the viewer may
  * read the Dashboard — a `Pimpinan` by Role, a `Staff` holding `Dashboard Viewer`
@@ -98,6 +99,13 @@ const NAV: NavItem[] = [
     href: "/pretest",
     label: "Pretest",
     icon: ClipboardCheck,
+    staffOnly: false,
+    daringEditorOnly: true,
+  },
+  {
+    href: "/posttest",
+    label: "Posttest",
+    icon: ClipboardList,
     staffOnly: false,
     daringEditorOnly: true,
   },

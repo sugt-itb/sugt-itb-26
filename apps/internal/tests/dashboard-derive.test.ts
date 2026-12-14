@@ -234,12 +234,24 @@ describe("assessmentTable", () => {
     ]);
   });
 
-  it("reads all 0/Y for posttest until posttest rows exist", () => {
+  it("reads all 0/Y for posttest when only pretest rows exist", () => {
     const completions = [box("s1", "STEM", "Siswa", "pretest")];
     const table = assessmentTable(CLUSTERS, SCHOOLS, completions, "posttest");
     expect(table.rows).toEqual([
       { label: "Klaster A", cells: ["0/2", "0/2", "0/2", "0/2"] },
       { label: "Klaster B", cells: ["0/1", "0/1", "0/1", "0/1"] },
+    ]);
+  });
+
+  it("counts posttest rows in the posttest table, and pretest rows not at all", () => {
+    const completions = [
+      box("s1", "STEM", "Siswa", "pretest"),
+      box("s2", "STEM", "GTK-MS", "posttest"),
+      box("s3", "Research", "Siswa", "posttest"),
+    ];
+    expect(assessmentTable(CLUSTERS, SCHOOLS, completions, "posttest").rows).toEqual([
+      { label: "Klaster A", cells: ["0/2", "1/2", "0/2", "0/2"] },
+      { label: "Klaster B", cells: ["0/1", "0/1", "1/1", "0/1"] },
     ]);
   });
 });
@@ -312,7 +324,7 @@ describe("deriveDashboard", () => {
       posttest: { percent: 0, detail: "0/3 sekolah" },
     });
     // No completions → both assessment tables read all 0/Y, one row per Cluster.
-    expect(derived.postestTable.rows).toEqual([
+    expect(derived.posttestTable.rows).toEqual([
       { label: "Klaster A", cells: ["0/2", "0/2", "0/2", "0/2"] },
       { label: "Klaster B", cells: ["0/1", "0/1", "0/1", "0/1"] },
     ]);
@@ -344,6 +356,19 @@ describe("deriveDashboard", () => {
     expect(summary.posttest).toEqual({ percent: 0, detail: "0/3 sekolah" });
   });
 
+  it("reads a School's four posttest boxes on the Posttest card, its table and Kegiatan terlaksana", () => {
+    const data: ProgrammeDelivery = { clusters: CLUSTERS, schools: SCHOOLS, sessions: [] };
+    const derived = deriveDashboard(data, "2026-09-01", allFour("s1", "posttest"));
+    expect(derived.summary.posttest).toEqual({ percent: 33, detail: "1/3 sekolah" });
+    expect(derived.summary.pretest).toEqual({ percent: 0, detail: "0/3 sekolah" });
+    expect(derived.posttestTable.rows[0]).toEqual({
+      label: "Klaster A",
+      cells: ["1/2", "1/2", "1/2", "1/2"],
+    });
+    // One completed unit of 3 × 10 = 30 → 3%.
+    expect(derived.activitiesPercent).toBe(3);
+  });
+
   it("counts every delivered Session in the Daring/Luring detail, uncapped, over the full capacity", () => {
     // s1 has three delivered offline Sessions — one more than its two — and one arranged; the
     // detail counts all three delivered over 3 × 2 = 6, matching the percent.
@@ -370,7 +395,7 @@ describe("completedAssessmentUnits", () => {
     expect(completedAssessmentUnits(allFour("s1", "pretest").slice(0, 3))).toBe(0);
   });
 
-  it("counts posttest generically — the same all-four rule, so it is 0 until posttest rows exist", () => {
+  it("counts posttest generically — the same all-four rule, 0 with no rows", () => {
     expect(completedAssessmentUnits([])).toBe(0);
     // A fully-pretested School plus a fully-posttested School → two units.
     expect(

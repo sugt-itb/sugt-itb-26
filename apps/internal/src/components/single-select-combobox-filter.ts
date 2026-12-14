@@ -1,7 +1,7 @@
 /**
  * **The single-select combobox's pure search seam** (#317). The option shape and the two-field
  * "contains" match, folded here so the matching is unit-testable without a DOM — the same split
- * `pretest-derive.ts` keeps from `pretest-editor.tsx`.
+ * `assessment-derive.ts` keeps from `assessment-editor.tsx`.
  */
 
 /**

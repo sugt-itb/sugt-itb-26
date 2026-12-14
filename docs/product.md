@@ -183,19 +183,19 @@ Under the Kegiatan Terlaksana card sit four progress cards, two across on a phon
 screen. Each shows a whole percent and, under it, a muted line with the count and denominator behind
 it (#551):
 
-| Card              | Percent and line                                                                     |
-| ----------------- | ------------------------------------------------------------------------------------ |
-| Progress Pretest  | Schools with **all four** Pretest boxes ticked over all Schools: "12/47 sekolah"     |
-| Progress Daring   | delivered online Sessions over Schools × 6: "140/282 sesi"                           |
-| Progress Luring   | delivered offline Sessions over Schools × 2: "47/94 sesi"                            |
-| Progress Posttest | Schools with all four Posttest boxes ticked over all Schools, "0/47 sekolah" for now |
+| Card              | Percent and line                                                                 |
+| ----------------- | -------------------------------------------------------------------------------- |
+| Progress Pretest  | Schools with **all four** Pretest boxes ticked over all Schools: "12/47 sekolah" |
+| Progress Daring   | delivered online Sessions over Schools × 6: "140/282 sesi"                       |
+| Progress Luring   | delivered offline Sessions over Schools × 2: "47/94 sesi"                        |
+| Progress Posttest | Schools with all four Posttest boxes ticked over all Schools                     |
 
 - **Pretest and Posttest count Schools, not boxes.** A School counts only once all four of its boxes
   (2 streams × 2 participant types) are ticked; three of four adds nothing. It is the same rule
   Kegiatan terlaksana and `/sekolah` use.
 - **Daring and Luring are measured against the full plan**, not the Sessions arranged so far, and a
   School that over-delivers is not capped.
-- The per-Cluster Pretest Terlaksana and Postest Terlaksana tables below still count each box apart:
+- The per-Cluster Pretest Terlaksana and Posttest Terlaksana tables below still count each box apart:
   a cell is the Schools in that Cluster with that one box ticked.
 
 #### Persiapan Program — two orders
@@ -247,10 +247,28 @@ plus its completed assessment units, over 10, as the Dashboard does across the P
 - **Detail Sekolah** shows the same number, "n / 10 Kegiatan terlaksana". Since it lists only Sessions,
   one line under it explains the rest with box counts: **"Pretest 3/4 · Posttest 0/4"**.
 - **A unit is all-or-nothing.** Three of four pretest boxes earns nothing, though the line still shows 3/4.
-- **A School on its planned eight Sessions tops out at 9/10 for now.** `/pretest` writes only pretest
-  and nothing enters a posttest yet.
 - **The figure is not capped**, as the Session limit is deliberately unenforced. A School that
   over-delivers can read above its true progress, or above 10.
+
+### Pretest and Posttest — which Schools have had each test
+
+`/pretest` and `/posttest` are where a Daring Editor records that a School's Pretest or Posttest was
+administered (#247, #578). The two screens are the same grid, and each shows and changes only its own
+test. They are separate pages because the tests fall at different points in the Programme: the Pretest
+before teaching, the Posttest after it.
+
+- **Only a Daring Editor or an Administrator sees them.** Their sidebar links sit together, Posttest
+  right after Pretest. Anyone else, Pimpinan included, has no link and gets a 403 at the address.
+- **One row per School, under its Cluster's heading**, with four checkboxes: STEM · Siswa, STEM ·
+  GTK-MS, Research · Siswa and Research · GTK-MS. **Cari sekolah** narrows the rows by School name, and
+  a Cluster with no match disappears.
+- **Every tick saves at once.** There is no Simpan button. Un-ticking removes the record. If a save
+  fails the box goes back and the page says so.
+- **A tick means the test was held, never how anyone did.** No score is asked for or stored.
+- **Neither test waits for anything.** A Posttest box can be ticked with no Pretest ticked and no
+  Session delivered, on any date.
+
+The Dashboard, `/sekolah` and Detail Sekolah read the same boxes.
 
 ### Pendamping — your own trips
 
@@ -1169,7 +1187,7 @@ says only an Administrator reads the roster, adds people and deactivates them.
   refuses it. Deactivating another Administrator is allowed.
 - **Akses** is a column of Grants. Each active Staff row has a searchable multi-select of the six
   Grants, held ones as chips; adding or removing a chip assigns or revokes at once. Each option carries a line saying what it gates — Administrator "semua akses", Perjadin Editor "merencanakan dan menulis setiap Perjadin, serta membuka Pendamping Lain", Daring Editor "Sesi
-  daring dan Pretest", Dashboard Editor "termasuk Dashboard Viewer", Dashboard Viewer "membaca
+  daring, Pretest dan Posttest", Dashboard Editor "termasuk Dashboard Viewer", Dashboard Viewer "membaca
   Dashboard", Keuangan "membaca anggaran Blok B di Keuangan". Only Grants actually held are chips: choosing Dashboard Editor shows Dashboard Editor
   alone. A Pimpinan or deactivated row shows "—".
 - **After a Perjadin Editor or Administrator Grant is assigned or revoked**, the row says once:
