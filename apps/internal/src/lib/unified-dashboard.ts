@@ -159,8 +159,8 @@ export type FeedbackFigures = {
  *
  * The links are built from **`BETTER_AUTH_URL`**, this app's own address, never a hard-coded host —
  * so a staging deploy links to staging. Pretest and Posttest point at `/`, whose Pelaksanaan tab has
- * both tables (`/pretest` is the Daring Editor's, and Posttest has no page). A link opens no page's
- * guard: whoever follows it signs in and is checked like anyone else.
+ * both tables (`/pretest` and `/posttest` are the Daring Editor's data entry, which most readers
+ * cannot open). A link opens no page's guard: whoever follows it signs in and is checked like anyone else.
  */
 export function toSummaryPayload(
   progress: ProgrammeProgress,

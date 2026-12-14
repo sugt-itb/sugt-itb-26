@@ -1,5 +1,6 @@
 import DashboardPage from "-/app/(app)/page";
 import PerjadinPage from "-/app/(app)/perjadin/page";
+import PosttestPage from "-/app/(app)/posttest/page";
 import PretestPage from "-/app/(app)/pretest/page";
 import { requirePerson } from "-/lib/person";
 import { isNotOnPerjadinError, requirePerjadinWriter, type Person } from "@sugt/db/queries";
@@ -12,7 +13,8 @@ import { addGrant, addPerjadin, addPerson, resetDatabase } from "./support/fixtu
 /**
  * **Each Grant's reach, on the pages** (#469, ADR-0052): Editor split into Perjadin, Daring and
  * Dashboard Editor. No Grant implies another but Administrator, and Dashboard
- * Editor → Dashboard Viewer — so only those read `/`; Pretest is the Daring Editor's; Pengaturan
+ * Editor → Dashboard Viewer — so only those read `/`; Pretest and Posttest are the Daring Editor's;
+ * Pengaturan
  * Perjadin stays the Administrator's; and a trip off one's Group is the Perjadin Editor's to write.
  */
 
@@ -101,6 +103,30 @@ describe("/pretest", () => {
       signIn(await staffWith([grant], `${grant.split(" ")[0]!.toLowerCase()}@itb.ac.id`));
       expect((await thrownBy(PretestPage))?.digest, grant).toBe(FORBIDDEN);
     }
+  });
+});
+
+describe("/posttest", () => {
+  it.each(["Daring Editor", "Administrator"] as const)("opens for a Staff %s", async (grant) => {
+    signIn(await staffWith([grant], "dina@itb.ac.id"));
+    await expect(thrownBy(PosttestPage)).resolves.toBeNull();
+  });
+
+  it.each([
+    "no Grant",
+    "Perjadin Editor",
+    "Dashboard Editor",
+    "Dashboard Viewer",
+    "Keuangan",
+  ] as const)("answers 403 to a Staff Person holding only %s", async (held) => {
+    signIn(await staffWith(held === "no Grant" ? [] : [held], "lain@itb.ac.id"));
+    expect((await thrownBy(PosttestPage))?.digest).toBe(FORBIDDEN);
+  });
+
+  it("answers 403 to a Pimpinan", async () => {
+    const person = await addPerson({ fullName: "P", email: "p@itb.ac.id", role: "Pimpinan" });
+    signIn({ ...person, grants: [] } as Person);
+    expect((await thrownBy(PosttestPage))?.digest).toBe(FORBIDDEN);
   });
 });
 

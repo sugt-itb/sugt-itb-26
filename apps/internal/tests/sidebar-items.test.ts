@@ -25,6 +25,7 @@ const FULL = [
   "/",
   "/kalender",
   "/pretest",
+  "/posttest",
   "/pendamping",
   "/perjadin",
   "/sesi-daring",
@@ -103,11 +104,12 @@ describe("sidebarItems", () => {
     expect(hrefsFor("Staff", ["Daring Editor", "Dashboard Editor"])).toEqual(FULL);
   });
 
-  it("puts Pendamping first for a Staff holding only Daring Editor, Pretest kept (ADR-0052)", () => {
+  it("puts Pendamping first for a Staff holding only Daring Editor, Pretest and Posttest kept (ADR-0052)", () => {
     expect(hrefsFor("Staff", ["Daring Editor"])).toEqual([
       "/pendamping",
       "/kalender",
       "/pretest",
+      "/posttest",
       "/perjadin",
       "/sesi-daring",
       "/feedback",
@@ -117,11 +119,11 @@ describe("sidebarItems", () => {
     ]);
   });
 
-  it("puts Pendamping first, with no Dashboard or Pretest, for a Staff holding only Perjadin Editor (ADR-0052)", () => {
+  it("puts Pendamping first, with no Dashboard, Pretest or Posttest, for a Staff holding only Perjadin Editor (ADR-0052)", () => {
     expect(hrefsFor("Staff", ["Perjadin Editor"])).toEqual(hrefsFor("Staff", []));
   });
 
-  it("drops only Pretest for a Staff Dashboard Viewer, and for a Dashboard Editor", () => {
+  it("drops only Pretest and Posttest for a Staff Dashboard Viewer, and for a Dashboard Editor", () => {
     expect(hrefsFor("Staff", ["Dashboard Editor"])).toEqual(
       hrefsFor("Staff", ["Dashboard Viewer"]),
     );

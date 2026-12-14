@@ -152,7 +152,7 @@ describe("the Grant picker's options and lock", () => {
         "Perjadin Editor",
         "merencanakan dan menulis setiap Perjadin, serta membuka Pendamping Lain",
       ],
-      ["Daring Editor", "Sesi daring dan Pretest"],
+      ["Daring Editor", "Sesi daring, Pretest dan Posttest"],
       ["Dashboard Editor", "termasuk Dashboard Viewer"],
       ["Dashboard Viewer", "membaca Dashboard"],
       ["Keuangan", "membaca anggaran Blok B di Keuangan"],

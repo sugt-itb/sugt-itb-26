@@ -66,8 +66,8 @@ export default async function Page({ searchParams }: PageProps<"/">) {
     // this only hides controls a non-holder could not use anyway. An Administrator implies the
     // Grant, which `hasGrant` already folds in.
     preparationCards(person),
-    // The Pretest tracker card's rows (#248) — open to any signed-in Person, folded into the derive
-    // against the always-47 School denominator. Editing lives on `/pretest`.
+    // The Pretest and Posttest figures' rows (#248, #313) — open to any signed-in Person, folded into the derive
+    // against the always-47 School denominator. Editing lives on `/pretest` and `/posttest`.
     assessmentCompletions(person),
     // Persiapan Luring's week (#423): its Perjadins and their resolved checklists, batched.
     preparationWeek(person, weekStarts(monday)),
@@ -92,7 +92,7 @@ export default async function Page({ searchParams }: PageProps<"/">) {
             luring={derived.luring}
             daring={derived.daring}
             pretestTable={derived.pretestTable}
-            postestTable={derived.postestTable}
+            posttestTable={derived.posttestTable}
           />
         }
         persiapanProgram={

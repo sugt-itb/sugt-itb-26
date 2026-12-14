@@ -2,31 +2,31 @@ import {
   completionKey,
   completionKeySet,
   groupSchoolsByCluster,
-  PRETEST_COLUMNS,
-} from "-/app/(app)/pretest/pretest-derive";
-import type { AssessmentCompletion, PretestCluster, PretestSchool } from "@sugt/db/queries";
+  ASSESSMENT_COLUMNS,
+} from "-/app/(app)/_assessment/assessment-derive";
+import type { AssessmentCompletion, AssessmentCluster, AssessmentSchool } from "@sugt/db/queries";
 import { describe, expect, it } from "vitest";
 
 /**
- * **The `/pretest` grid's pure seam** (#247) — the four columns, the completion keys and the
+ * **The `/pretest` and `/posttest` grid's pure seam** (#247) — the four columns, the completion keys and the
  * cluster grouping + name filter, driven without a DOM the way `dashboard-derive.test.ts` drives
  * its fold.
  */
 
-const CLUSTERS: PretestCluster[] = [
+const CLUSTERS: AssessmentCluster[] = [
   { id: "c1", name: "Alpha" },
   { id: "c2", name: "Beta" },
 ];
 
-const SCHOOLS: PretestSchool[] = [
+const SCHOOLS: AssessmentSchool[] = [
   { id: "s1", name: "SMA Bandung", clusterId: "c1" },
   { id: "s2", name: "SMA Cimahi", clusterId: "c1" },
   { id: "s3", name: "SMA Depok", clusterId: "c2" },
 ];
 
-describe("PRETEST_COLUMNS", () => {
+describe("ASSESSMENT_COLUMNS", () => {
   it("are the four boxes in order: STEM·Siswa, STEM·GTK-MS, Research·Siswa, Research·GTK-MS", () => {
-    expect(PRETEST_COLUMNS.map((c) => `${c.stream}·${c.participantType}`)).toEqual([
+    expect(ASSESSMENT_COLUMNS.map((c) => `${c.stream}·${c.participantType}`)).toEqual([
       "STEM·Siswa",
       "STEM·GTK-MS",
       "Research·Siswa",

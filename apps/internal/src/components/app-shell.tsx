@@ -41,7 +41,7 @@ function AppShell({
 }: {
   role: Role;
   personName: string;
-  /** Whether the viewer holds the Daring Editor Grant — gates the `/pretest` nav link. */
+  /** Whether the viewer holds the Daring Editor Grant — gates the `/pretest` and `/posttest` nav links. */
   canEditDaring: boolean;
   /** Whether the viewer may read the Dashboard (`/`) — gates its nav link (#322). */
   canViewDashboard: boolean;

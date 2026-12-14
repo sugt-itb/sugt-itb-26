@@ -1,11 +1,11 @@
-import type { AssessmentCompletion, PretestCluster, PretestSchool } from "@sugt/db/queries";
+import type { AssessmentCompletion, AssessmentCluster, AssessmentSchool } from "@sugt/db/queries";
 import { PRETEST_PARTICIPANT_TYPES, STREAMS } from "@sugt/domain";
 import type { PretestParticipantType, Stream } from "@sugt/domain";
 
 /**
- * **The `/pretest` grid's pure seam** (ticket #247). Grouping the forty-seven Schools under their
+ * **The `/pretest` and `/posttest` grid's pure seam** (tickets #247, #578). Grouping the forty-seven Schools under their
  * Clusters, the name-search filter, and the completion-key helpers — all folded here so the client
- * component (`pretest-editor.tsx`) stays a thin optimistic shell and this logic is unit-testable
+ * component (`assessment-editor.tsx`) stays a thin optimistic shell and this logic is unit-testable
  * without a DOM, the same split `dashboard-derive.ts` follows.
  */
 
@@ -14,20 +14,20 @@ import type { PretestParticipantType, Stream } from "@sugt/domain";
  * Research·GTK-MS. Derived from the domain consts (`STREAMS × PRETEST_PARTICIPANT_TYPES`) rather
  * than written out, so the grid cannot drift from the vocabulary the CHECK constraints mirror.
  */
-export type PretestColumn = { stream: Stream; participantType: PretestParticipantType };
+export type AssessmentColumn = { stream: Stream; participantType: PretestParticipantType };
 
-export const PRETEST_COLUMNS: readonly PretestColumn[] = STREAMS.flatMap((stream) =>
+export const ASSESSMENT_COLUMNS: readonly AssessmentColumn[] = STREAMS.flatMap((stream) =>
   PRETEST_PARTICIPANT_TYPES.map((participantType) => ({ stream, participantType })),
 );
 
 /** A column's stable React key — `stream|participantType`, independent of any School. */
-export function columnKey(column: PretestColumn): string {
+export function columnKey(column: AssessmentColumn): string {
   return `${column.stream}|${column.participantType}`;
 }
 
 /**
  * One box's key — `schoolId|stream|participantType`. The stable identity a completion is looked up
- * and toggled by; `kind` is not part of it because this screen is pretest-only.
+ * and toggled by; `kind` is not part of it because each screen loads and writes one kind only.
  */
 export function completionKey(
   schoolId: string,
@@ -42,11 +42,22 @@ export function completionKeySet(completions: AssessmentCompletion[]): Set<strin
   return new Set(completions.map((c) => completionKey(c.schoolId, c.stream, c.participantType)));
 }
 
+/**
+ * What the grid sends when a box is toggled. No `kind`: each route's Server Action fixes its own, so
+ * the browser cannot choose which assessment it writes (#578).
+ */
+export type AssessmentBoxInput = {
+  schoolId: string;
+  stream: Stream;
+  participantType: PretestParticipantType;
+  done: boolean;
+};
+
 /** One Cluster with the Schools that survived the search filter, in name order. */
-export type PretestClusterGroup = {
+export type AssessmentClusterGroup = {
   id: string;
   name: string;
-  schools: PretestSchool[];
+  schools: AssessmentSchool[];
 };
 
 /**
@@ -56,14 +67,14 @@ export type PretestClusterGroup = {
  * the Clusters that still have a row — the graceful-collapse the ticket asks for.
  */
 export function groupSchoolsByCluster(
-  clusters: PretestCluster[],
-  schools: PretestSchool[],
+  clusters: AssessmentCluster[],
+  schools: AssessmentSchool[],
   search: string,
-): PretestClusterGroup[] {
+): AssessmentClusterGroup[] {
   const needle = search.trim().toLowerCase();
   const matching = needle ? schools.filter((s) => s.name.toLowerCase().includes(needle)) : schools;
 
-  const byCluster = new Map<string, PretestSchool[]>();
+  const byCluster = new Map<string, AssessmentSchool[]>();
   for (const school of matching) {
     const list = byCluster.get(school.clusterId);
     if (list) list.push(school);

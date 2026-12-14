@@ -1,16 +1,18 @@
 import { requirePerson } from "-/lib/person";
-import { hasGrant, pretestEditorData } from "@sugt/db/queries";
+import { assessmentEditorData, hasGrant } from "@sugt/db/queries";
 import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 
-import { PretestEditor } from "./pretest-editor";
+import { AssessmentEditor } from "../_assessment/assessment-editor";
+import { setPretestCompletionAction } from "./actions";
 
 export const metadata: Metadata = { title: "Pretest" };
 
 /**
  * **Pretest** — where a grant-holder records which Schools have had their Pretest administered, per
  * Stream and participant-type (ticket #247). Four boxes a School: STEM·Siswa, STEM·GTK-MS,
- * Research·Siswa, Research·GTK-MS. Presence of a box = done.
+ * Research·Siswa, Research·GTK-MS. Presence of a box = done. `/posttest` is the same grid for the
+ * other kind (#578), over the one shared `AssessmentEditor`.
  *
  * **The page is Daring Editor-only.** The Dashboard (`/`) redirects a grant-less Staff to `/pendamping`
  * (#322, ADR-0037); this surface goes further — it is a data-entry tool with nothing to show a
@@ -23,7 +25,7 @@ export default async function Page() {
   const person = await requirePerson();
   if (!hasGrant(person, "Daring Editor")) forbidden();
 
-  const data = await pretestEditorData(person);
+  const data = await assessmentEditorData(person, "pretest");
 
   return (
     <div className="flex min-h-full flex-col">
@@ -35,10 +37,11 @@ export default async function Page() {
         </p>
       </header>
 
-      <PretestEditor
+      <AssessmentEditor
         clusters={data.clusters}
         schools={data.schools}
         completions={data.completions}
+        setCompletion={setPretestCompletionAction}
       />
     </div>
   );
