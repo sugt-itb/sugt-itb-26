@@ -11,13 +11,13 @@ import {
   type Stream,
 } from "@sugt/domain";
 
-import type { Warning } from "./dashboard-state";
 import {
   columnKey,
   completionKey,
   completionKeySet,
-  PRETEST_COLUMNS,
-} from "./pretest/pretest-derive";
+  ASSESSMENT_COLUMNS,
+} from "./_assessment/assessment-derive";
+import type { Warning } from "./dashboard-state";
 
 /**
  * **The pure core of the Dashboard (`/`)**, with no React, no DOM and no database — the seam the suite
@@ -73,8 +73,8 @@ export type SummaryFigure = { percent: number; detail: string };
 /**
  * The four Pelaksanaan summary cards (#313, #551). Luring/Daring are delivered Sessions over the
  * per-mode capacity (Schools × 2, Schools × 6), read in `sesi`; pretest/posttest are Schools with
- * all four of that kind's boxes ticked over the School count, read in `sekolah`. Posttest reads an
- * honest 0 until posttest rows exist. All four are guarded at a 0-School denominator.
+ * all four of that kind's boxes ticked over the School count, read in `sekolah`. All four are
+ * guarded at a 0-School denominator.
  */
 export type ProgressSummary = {
   pretest: SummaryFigure;
@@ -101,7 +101,7 @@ export type DerivedDashboard = {
   luring: PivotTable;
   daring: PivotTable;
   pretestTable: PivotTable;
-  postestTable: PivotTable;
+  posttestTable: PivotTable;
   warnings: Warning[];
 };
 
@@ -178,12 +178,13 @@ const STREAM_DISPLAY = { STEM: "STEM", Research: "Riset" } as const satisfies Re
 
 /**
  * One assessment table (#313): Klaster rows down, the four `STREAMS × PRETEST_PARTICIPANT_TYPES`
- * boxes across, each cell `"{schools in the Cluster with that box ticked} / {schools in the Cluster}"`.
- * Reuses `/pretest`'s column order and completion-key helpers so the readout cannot drift from the
- * grid or the CHECK constraints. `kind` selects pretest or posttest; a posttest table reads all
- * `0/Y` until posttest rows exist. The header is a two-row group (#329): each Stream (`STEM`, `Riset`
- * via `STREAM_DISPLAY`) spans its two Peserta sub-columns (`Siswa`, `GTK-MS`); `columns` are the
- * flattened `stream|participantType` keys behind it, in `PRETEST_COLUMNS` order.
+ * boxes across, each cell `"{schools in the Cluster with that box ticked} / {schools in the
+ * Cluster}"`. Reuses the `/pretest` and `/posttest` grid's column order and completion-key helpers
+ * so the readout cannot drift from the grid or the CHECK constraints. `kind` selects pretest or
+ * posttest, counting only that kind's rows. The header is a two-row group (#329): each Stream
+ * (`STEM`, `Riset` via `STREAM_DISPLAY`) spans its two Peserta sub-columns (`Siswa`, `GTK-MS`);
+ * `columns` are the flattened `stream|participantType` keys behind it, in `ASSESSMENT_COLUMNS`
+ * order.
  */
 export function assessmentTable(
   clusters: Cluster[],
@@ -199,14 +200,14 @@ export function assessmentTable(
     else schoolsByCluster.set(sc.clusterId, [sc]);
   }
   return {
-    columns: PRETEST_COLUMNS.map(columnKey),
+    columns: ASSESSMENT_COLUMNS.map(columnKey),
     groups: STREAMS.map((stream) => ({
       label: STREAM_DISPLAY[stream],
       subColumns: [...PRETEST_PARTICIPANT_TYPES],
     })),
     rows: clusters.map((cluster) => {
       const clusterSchools = schoolsByCluster.get(cluster.id) ?? [];
-      const cells = PRETEST_COLUMNS.map((col) => {
+      const cells = ASSESSMENT_COLUMNS.map((col) => {
         let x = 0;
         for (const sc of clusterSchools) {
           if (ticked.has(completionKey(sc.id, col.stream, col.participantType))) x++;
@@ -291,7 +292,7 @@ export function deriveDashboard(
     luring: pivotByCluster(data.clusters, luringRows),
     daring: pivotByCluster(data.clusters, daringRows),
     pretestTable: assessmentTable(data.clusters, data.schools, completions, "pretest"),
-    postestTable: assessmentTable(data.clusters, data.schools, completions, "posttest"),
+    posttestTable: assessmentTable(data.clusters, data.schools, completions, "posttest"),
     warnings: overdueWarnings(luringRows, LURING_SESI_WINDOWS, today),
   };
 }

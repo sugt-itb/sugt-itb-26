@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 /**
  * **The single-select combobox's search seam** (#317) — the two-field "contains" match driven
- * without a DOM, the way `pretest-derive.test.ts` drives its fold. Base UI runs this per keystroke
+ * without a DOM, the way `assessment-derive.test.ts` drives its fold. Base UI runs this per keystroke
  * over the in-memory option list; here it is exercised directly.
  */
 

@@ -51,9 +51,8 @@ export type PretestParticipantType = (typeof PRETEST_PARTICIPANT_TYPES)[number];
 /**
  * The two assessments whose administration this tool tracks — whether a Pretest or Posttest was
  * *administered* to a cohort at a School (yes/no), never scores or outcomes (ADR-0031, reconciling
- * ADR-0009's "delivery, not outcomes"). Only `pretest` can be entered this iteration; the column
- * and its CHECK carry `posttest` from the start so entering it later is a UI-only change, not a
- * migration. Values a column may hold, mirrored by `assessment_completion_kind_check`.
+ * ADR-0009's "delivery, not outcomes"). `pretest` is entered on `/pretest` and `posttest` on
+ * `/posttest` (#578). Values a column may hold, mirrored by `assessment_completion_kind_check`.
  */
 export const ASSESSMENT_KINDS = ["pretest", "posttest"] as const;
 export type AssessmentKind = (typeof ASSESSMENT_KINDS)[number];
@@ -299,8 +298,8 @@ export const PERJADIN_ROLE_LABELS: Record<Role, string> = {
  *   any grant check without holding that grant's own row.
  * - **Perjadin Editor** — plans a Perjadin and writes every Perjadin, not only those whose Group the
  *   Person is in (ADR-0047, ADR-0048).
- * - **Daring Editor** — `/pretest` and the online Sessions: recording, editing, deleting, Tandai
- *   terlaksana and Batalkan Sesi on one.
+ * - **Daring Editor** — `/pretest`, `/posttest` and the online Sessions: recording, editing,
+ *   deleting, Tandai terlaksana and Batalkan Sesi on one.
  * - **Dashboard Editor** — writes the Persiapan Program tab's Preparation Cards, and **implies
  *   Dashboard Viewer** (`GRANT_IMPLIED_BY`, beside `hasGrant`).
  * - **Dashboard Viewer** — may read the Dashboard, and nothing more. A Pimpinan never holds it —
@@ -348,7 +347,7 @@ export const GRANT_LABELS: Record<Grant, string> = {
 export const GRANT_DESCRIPTIONS: Record<Grant, string> = {
   Administrator: "semua akses",
   "Perjadin Editor": "merencanakan dan menulis setiap Perjadin, serta membuka Pendamping Lain",
-  "Daring Editor": "Sesi daring dan Pretest",
+  "Daring Editor": "Sesi daring, Pretest dan Posttest",
   "Dashboard Editor": "termasuk Dashboard Viewer",
   "Dashboard Viewer": "membaca Dashboard",
   Keuangan: "membaca anggaran Blok B di Keuangan",

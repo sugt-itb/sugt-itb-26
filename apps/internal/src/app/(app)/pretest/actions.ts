@@ -3,8 +3,9 @@
 import { requirePerson } from "-/lib/person";
 import { staffSurface } from "-/lib/staff-surface";
 import { setAssessmentCompletion, type SetAssessmentCompletionResult } from "@sugt/db/queries";
-import type { PretestParticipantType, Stream } from "@sugt/domain";
 import { revalidatePath } from "next/cache";
+
+import type { AssessmentBoxInput } from "../_assessment/assessment-derive";
 
 /**
  * **The `/pretest` grid's one write** — tick or un-tick a Pretest box, behind
@@ -13,16 +14,14 @@ import { revalidatePath } from "next/cache";
  * non-holders and its route gate refuses them, but a layout does not run before a Server Action, so
  * this guard is the real enforcement even against a direct call.
  *
- * `kind` is fixed to `"pretest"`: this surface never writes a posttest row. On success it
- * revalidates `/pretest` (so a reload reflects the true state and the optimistic UI falls back to
- * it) and `/` (the Dashboard, so the tracker card #248 re-reads once it lands).
+ * `kind` is fixed to `"pretest"` here, on the server: the browser never sends it, and `/posttest` has
+ * its own action (#578). On success it revalidates `/pretest` (so a reload reflects the true state
+ * and the optimistic UI falls back to it) and `/` (the Dashboard, whose card and table read the same
+ * rows).
  */
-export async function setPretestCompletionAction(input: {
-  schoolId: string;
-  stream: Stream;
-  participantType: PretestParticipantType;
-  done: boolean;
-}): Promise<SetAssessmentCompletionResult> {
+export async function setPretestCompletionAction(
+  input: AssessmentBoxInput,
+): Promise<SetAssessmentCompletionResult> {
   const person = await requirePerson();
 
   const result = await staffSurface(() =>
