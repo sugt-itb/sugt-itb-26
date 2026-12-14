@@ -757,13 +757,14 @@ create table assessment_completion (
 );
 ```
 
-The grain is **(School × Stream × participant-type × kind)**: one row per box on the
-`/pretest` and `/posttest` grids. Ticking a box inserts the row, un-ticking deletes it — there is
-**no `done` column and no `recorded_at`/`recorded_by`**, because a completion needs no audit trail and "done" has one
-representation. The unique constraint gives one row per box; the three CHECKs mirror the domain
-consts `STREAMS`, `PRETEST_PARTICIPANT_TYPES` and `ASSESSMENT_KINDS` character for character, the
-same discipline as every other set-valued column (see _the glossary is not the schema_). `/pretest`
-writes the `pretest` rows and `/posttest` the `posttest` ones; neither looks at the other's.
+The grain is **(School × Stream × participant-type × kind)**: one row per box on the `/pretest` and
+`/posttest` grids. Ticking a box inserts the row, un-ticking deletes it — there is **no `done`
+column and no `recorded_at`/`recorded_by`**, because a completion needs no audit trail and "done"
+has one representation. The unique constraint gives one row per box; the three CHECKs mirror the
+domain consts `STREAMS`, `PRETEST_PARTICIPANT_TYPES` and `ASSESSMENT_KINDS` character for character,
+the same discipline as every other set-valued column (see _the glossary is not the schema_).
+`/pretest` writes the `pretest` rows and `/posttest` the `posttest` ones; neither looks at the
+other's.
 
 `participant_type`'s `Siswa`/`GTK-MS` values coincide with `transaction.participant_type` today but
 sit on a **dedicated** const on purpose — the money axis and the assessment axis evolve

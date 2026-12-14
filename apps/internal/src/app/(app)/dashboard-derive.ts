@@ -73,7 +73,8 @@ export type SummaryFigure = { percent: number; detail: string };
 /**
  * The four Pelaksanaan summary cards (#313, #551). Luring/Daring are delivered Sessions over the
  * per-mode capacity (Schools × 2, Schools × 6), read in `sesi`; pretest/posttest are Schools with
- * all four of that kind's boxes ticked over the School count, read in `sekolah`. All four are guarded at a 0-School denominator.
+ * all four of that kind's boxes ticked over the School count, read in `sekolah`. All four are
+ * guarded at a 0-School denominator.
  */
 export type ProgressSummary = {
   pretest: SummaryFigure;
@@ -177,11 +178,13 @@ const STREAM_DISPLAY = { STEM: "STEM", Research: "Riset" } as const satisfies Re
 
 /**
  * One assessment table (#313): Klaster rows down, the four `STREAMS × PRETEST_PARTICIPANT_TYPES`
- * boxes across, each cell `"{schools in the Cluster with that box ticked} / {schools in the Cluster}"`.
- * Reuses the `/pretest` and `/posttest` grid's column order and completion-key helpers so the readout cannot drift from the
- * grid or the CHECK constraints. `kind` selects pretest or posttest, counting only that kind's rows. The header is a two-row group (#329): each Stream (`STEM`, `Riset`
- * via `STREAM_DISPLAY`) spans its two Peserta sub-columns (`Siswa`, `GTK-MS`); `columns` are the
- * flattened `stream|participantType` keys behind it, in `ASSESSMENT_COLUMNS` order.
+ * boxes across, each cell `"{schools in the Cluster with that box ticked} / {schools in the
+ * Cluster}"`. Reuses the `/pretest` and `/posttest` grid's column order and completion-key helpers
+ * so the readout cannot drift from the grid or the CHECK constraints. `kind` selects pretest or
+ * posttest, counting only that kind's rows. The header is a two-row group (#329): each Stream
+ * (`STEM`, `Riset` via `STREAM_DISPLAY`) spans its two Peserta sub-columns (`Siswa`, `GTK-MS`);
+ * `columns` are the flattened `stream|participantType` keys behind it, in `ASSESSMENT_COLUMNS`
+ * order.
  */
 export function assessmentTable(
   clusters: Cluster[],

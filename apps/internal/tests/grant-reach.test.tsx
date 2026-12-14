@@ -12,9 +12,8 @@ import { addGrant, addPerjadin, addPerson, resetDatabase } from "./support/fixtu
 
 /**
  * **Each Grant's reach, on the pages** (#469, ADR-0052): Editor split into Perjadin, Daring and
- * Dashboard Editor. No Grant implies another but Administrator, and Dashboard
- * Editor → Dashboard Viewer — so only those read `/`; Pretest and Posttest are the Daring Editor's;
- * Pengaturan
+ * Dashboard Editor. No Grant implies another but Administrator, and Dashboard Editor → Dashboard
+ * Viewer — so only those read `/`; Pretest and Posttest are the Daring Editor's; Pengaturan
  * Perjadin stays the Administrator's; and a trip off one's Group is the Perjadin Editor's to write.
  */
 

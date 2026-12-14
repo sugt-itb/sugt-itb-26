@@ -1,7 +1,9 @@
+import type { AssessmentBoxInput } from "-/app/(app)/_assessment/assessment-derive";
+import DashboardPage from "-/app/(app)/page";
 import { setPosttestCompletionAction } from "-/app/(app)/posttest/actions";
-import PosttestPage from "-/app/(app)/posttest/page";
+import PosttestPage, { metadata as posttestMetadata } from "-/app/(app)/posttest/page";
 import { setPretestCompletionAction } from "-/app/(app)/pretest/actions";
-import PretestPage from "-/app/(app)/pretest/page";
+import PretestPage, { metadata as pretestMetadata } from "-/app/(app)/pretest/page";
 import { requirePerson } from "-/lib/person";
 import { assessmentCompletions, type Person } from "@sugt/db/queries";
 import type { Grant } from "@sugt/domain";
@@ -20,6 +22,10 @@ import { addCluster, addProvince, addSchool, resetDatabase } from "./support/fix
 
 vi.mock("-/lib/person", () => ({ requirePerson: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: () => undefined, refresh: () => undefined }),
+}));
 
 const FORBIDDEN = "NEXT_HTTP_ERROR_FALLBACK;403";
 const BOX = { stream: "STEM", participantType: "Siswa" } as const;
@@ -31,6 +37,7 @@ const ROUTES = [
     kind: "pretest",
     action: setPretestCompletionAction,
     page: PretestPage,
+    metadata: pretestMetadata,
   },
   {
     path: "/posttest",
@@ -38,6 +45,7 @@ const ROUTES = [
     kind: "posttest",
     action: setPosttestCompletionAction,
     page: PosttestPage,
+    metadata: posttestMetadata,
   },
 ] as const;
 
@@ -77,19 +85,32 @@ async function boxes(page: () => Promise<React.ReactElement>) {
   return { html, ticked: named(true), unticked: named(false) };
 }
 
+/** The Server Action a page hands the grid — what its boxes call, which static markup cannot show. */
+function setCompletionOf(node: unknown): ((input: AssessmentBoxInput) => Promise<unknown>) | null {
+  if (typeof node !== "object" || node === null || !("props" in node)) return null;
+  const props = node.props as { setCompletion?: never; children?: unknown };
+  if (props.setCompletion) return props.setCompletion;
+  for (const child of [props.children].flat()) {
+    const found = setCompletionOf(child);
+    if (found) return found;
+  }
+  return null;
+}
+
 beforeEach(async () => {
   await resetDatabase();
   vi.clearAllMocks();
   vi.stubEnv("__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS", "1");
 });
 
-describe.each(ROUTES)("$path", ({ path, title, kind, action, page }) => {
+describe.each(ROUTES)("$path", ({ path, title, kind, action, page, metadata }) => {
   it("shows each School under its Cluster with four boxes, none ticked at first", async () => {
     signIn(["Daring Editor"]);
     await aSchool();
 
     const { html, ticked, unticked } = await boxes(page);
 
+    expect(metadata.title).toBe(title);
     expect(html).toContain(`>${title}</h1>`);
     expect(html).toContain(`Tandai sekolah yang telah menyelesaikan ${title}, per Stream`);
     expect(html).toContain("Alpha");
@@ -116,6 +137,36 @@ describe.each(ROUTES)("$path", ({ path, title, kind, action, page }) => {
     await other.action({ schoolId, ...BOX, done: true });
     await action({ schoolId, ...BOX, done: false });
     expect(await assessmentCompletions(person)).toEqual([{ schoolId, ...BOX, kind: other.kind }]);
+  });
+
+  it("hands the grid its own action, so a tick on this page is saved as this kind", async () => {
+    const person = signIn(["Daring Editor"]);
+    const schoolId = await aSchool();
+
+    await setCompletionOf(await page())!({ schoolId, ...BOX, done: true });
+
+    expect(await assessmentCompletions(person)).toEqual([{ schoolId, ...BOX, kind }]);
+  });
+
+  it("fills its own table on the Dashboard, and not the other's", async () => {
+    signIn(["Administrator"]);
+    await action({ schoolId: await aSchool(), ...BOX, done: true });
+
+    const dashboard = await DashboardPage({ searchParams: Promise.resolve({}) } as never);
+    const html = renderToStaticMarkup(dashboard);
+
+    /** One assessment table's body cells, found by its title. */
+    const cells = (heading: string) => {
+      const [, after] = html.split(`${heading} Terlaksana`);
+      // `FractionCell` dims the denominator in its own span, so read the text without the tags.
+      const body = after?.split("<tbody")[1]?.split("</tbody>")[0] ?? "";
+      return [...body.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(([, cell]) =>
+        cell!.replace(/<[^>]*>/g, ""),
+      );
+    };
+    const other = ROUTES.find((route) => route.kind !== kind)!;
+    expect(cells(title)).toEqual(["Alpha", "1/1", "0/1", "0/1", "0/1"]);
+    expect(cells(other.title)).toEqual(["Alpha", "0/1", "0/1", "0/1", "0/1"]);
   });
 
   it("revalidates itself and the Dashboard", async () => {

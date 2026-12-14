@@ -166,6 +166,21 @@ describe("sidebarItems", () => {
     ]);
   });
 
+  it("labels the Posttest link apart from the Pretest one above it (#578)", () => {
+    const labels = sidebarItems({
+      role: "Staff",
+      canEditDaring: true,
+      canViewDashboard: true,
+      canViewKeuangan: false,
+      canAdminister: false,
+      driveNeedsAttention: false,
+    }).map((item) => [item.href, item.label]);
+    expect(labels.slice(2, 4)).toEqual([
+      ["/pretest", "Pretest"],
+      ["/posttest", "Posttest"],
+    ]);
+  });
+
   it("badges Pengaturan, and nothing else, while Drive needs an Administrator", () => {
     const admin: Person = {
       id: "p",

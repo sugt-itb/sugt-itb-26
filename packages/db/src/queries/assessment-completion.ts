@@ -19,8 +19,8 @@ import { requireGrant } from "./staff-only";
  * from `schools.length` (ticket #248), so the suite drives the fold without a database — the same
  * split `preparationCards` keeps.
  *
- * **Reading is open** to any signed-in Person, like the rest of the Dashboard's rows. **The write opens
- * with `requireGrant(caller, "Daring Editor")`** (an Administrator implies it, ADR-0028): a
+ * **Reading is open** to any signed-in Person, like the rest of the Dashboard's rows. **The write
+ * opens with `requireGrant(caller, "Daring Editor")`** (an Administrator implies it, ADR-0028): a
  * layout does not run before a Server Action, so this line is the enforcement, not the hidden UI
  * control.
  */

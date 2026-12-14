@@ -3,10 +3,10 @@ import { PRETEST_PARTICIPANT_TYPES, STREAMS } from "@sugt/domain";
 import type { PretestParticipantType, Stream } from "@sugt/domain";
 
 /**
- * **The `/pretest` and `/posttest` grid's pure seam** (tickets #247, #578). Grouping the forty-seven Schools under their
- * Clusters, the name-search filter, and the completion-key helpers — all folded here so the client
- * component (`assessment-editor.tsx`) stays a thin optimistic shell and this logic is unit-testable
- * without a DOM, the same split `dashboard-derive.ts` follows.
+ * **The `/pretest` and `/posttest` grid's pure seam** (tickets #247, #578). Grouping the
+ * forty-seven Schools under their Clusters, the name-search filter, and the completion-key helpers
+ * — all folded here so the client component (`assessment-editor.tsx`) stays a thin optimistic shell
+ * and this logic is unit-testable without a DOM, the same split `dashboard-derive.ts` follows.
  */
 
 /**
