@@ -4,6 +4,7 @@ import { csvDocument, type CsvCell } from "-/lib/csv";
 import {
   PARTICIPANT_ASPECT_LABELS,
   PARTICIPANT_CLASS_LABELS,
+  PARTICIPANT_FEEDBACK_SOURCE_LABELS,
   PARTICIPANT_WRITTEN_QUESTIONS,
 } from "-/lib/participant-feedback-copy";
 import { perjadinName, slugify } from "-/lib/perjadin-name";
@@ -37,14 +38,25 @@ const text = (value: string | null): CsvCell => value ?? "";
 /** The row average to one decimal, as `AverageBadge` shows it. */
 const average = (value: number): CsvCell => Math.round(value * 10) / 10;
 
-export function participantFeedbackCsv(rows: readonly ParticipantFeedbackRow[]): string {
+/**
+ * The Peserta CSV. **Sumber** (Tautan or Kertas, #585) is a column only when `withSource` — a Perjadin
+ * Editor's or an Administrator's export, whose rows carry `source`; everyone else's file is the same
+ * bytes as before it existed.
+ */
+export function participantFeedbackCsv(
+  rows: readonly ParticipantFeedbackRow[],
+  { withSource = false }: { withSource?: boolean } = {},
+): string {
   const aspect = PARTICIPANT_ASPECT_LABELS;
+  const sumber = (row: ParticipantFeedbackRow): CsvCell[] =>
+    withSource ? [row.source ? PARTICIPANT_FEEDBACK_SOURCE_LABELS[row.source] : ""] : [];
   return csvDocument([
     [
       "Tanggal",
       "Sekolah",
       "Sesi",
       "Tipe Peserta",
+      ...(withSource ? ["Sumber"] : []),
       "Nama",
       aspect.materials,
       `Komentar ${aspect.materials}`,
@@ -63,6 +75,7 @@ export function participantFeedbackCsv(rows: readonly ParticipantFeedbackRow[]):
       row.schoolName,
       sesiLabel({ ...row, mode: row.sessionMode }),
       PARTICIPANT_CLASS_LABELS[row.classKind],
+      ...sumber(row),
       row.name,
       rating(row.materials),
       text(row.materialsComment),

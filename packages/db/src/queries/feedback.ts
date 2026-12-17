@@ -1,5 +1,6 @@
 import {
   type ClassKind,
+  type ParticipantFeedbackSource,
   type PerjadinDocumentParticipantType,
   type PerjadinEvaluationRole,
   rankBySchool,
@@ -27,6 +28,7 @@ import { province, school, subCluster } from "../schema/reference";
 import { perjadin } from "../schema/travel";
 import type { Person, UnifiedDashboardCaller } from "./caller";
 import { tripSchoolNames } from "./perjadin-naming";
+import { canSeeFeedbackSource } from "./staff-only";
 
 /**
  * **The Feedback screen's Peserta tab** — every Participant's submission, lowest-average-first by
@@ -268,6 +270,12 @@ export type ParticipantFeedbackRow = {
   /** `submitted_at` as `YYYY-MM-DD`, rendered in SQL — the "Diisi" date the card shows. */
   submittedOn: string;
   submittedAt: Date;
+  /**
+   * **Link or paper** (#585, ADR-0065) — present only for a Perjadin Editor or an Administrator.
+   * For anyone else the key is absent, not merely empty: a Pimpinan or other Staff reads a paper row
+   * exactly as a link row, and the browser never receives what it must not show.
+   */
+  source?: ParticipantFeedbackSource;
 };
 
 /**
@@ -321,7 +329,7 @@ function bound(value: FeedbackFilterValue, expr: SQLWrapper): SQL | null {
  * disagree. The sort cannot move it.
  */
 export async function participantFeedbackPage(
-  _caller: Person,
+  caller: Person,
   args: {
     filters: FeedbackFilters;
     scope: ParticipantFeedbackScope;
@@ -338,7 +346,7 @@ export async function participantFeedbackPage(
   // The (BATCH + 1)th row is the proof a next page exists, never a row to show. Drop it and advance
   // the cursor by one batch; short of a full-plus-one batch there is no next page.
   return {
-    rows: await withSesi(rows.slice(0, BATCH)),
+    rows: await shownTo(caller, rows.slice(0, BATCH)),
     nextCursor: rows.length > BATCH ? (cursor ?? 0) + BATCH : null,
     total,
   };
@@ -350,18 +358,33 @@ export async function participantFeedbackPage(
  * the screen cannot disagree — with no page. Open to anyone signed in, as the page.
  */
 export async function participantFeedbackExport(
-  _caller: Person,
+  caller: Person,
   args: { filters: FeedbackFilters; scope: ParticipantFeedbackScope; sort: FeedbackSort },
 ): Promise<ParticipantFeedbackRow[]> {
-  return withSesi((await participantFeedbackRows(args, null)).rows);
+  return shownTo(caller, (await participantFeedbackRows(args, null)).rows);
 }
 
-/** Each row with its Session's Sesi, read once for the Schools the rows are at. */
-async function withSesi(
-  rows: Omit<ParticipantFeedbackRow, "sesi">[],
+/** A row as read, before `shownTo`: no Sesi yet, and always its `source`. */
+type ReadParticipantFeedbackRow = Omit<ParticipantFeedbackRow, "sesi" | "source"> & {
+  source: ParticipantFeedbackSource;
+};
+
+/**
+ * Each row as this caller may read it: with its Session's Sesi, read once for the Schools the rows
+ * are at, and with `source` only for a caller who `canSeeFeedbackSource` — dropped from the row for
+ * anyone else, so the key is absent rather than empty.
+ */
+async function shownTo(
+  caller: Person,
+  rows: ReadParticipantFeedbackRow[],
 ): Promise<ParticipantFeedbackRow[]> {
   const sesi = await sesiNumbers([...new Set(rows.map((row) => row.schoolId))]);
-  return rows.map((row) => ({ ...row, sesi: sesi.get(row.sessionId) ?? null }));
+  const withSource = canSeeFeedbackSource(caller);
+  return rows.map(({ source, ...row }) => ({
+    ...row,
+    sesi: sesi.get(row.sessionId) ?? null,
+    ...(withSource ? { source } : {}),
+  }));
 }
 
 /**
@@ -372,7 +395,10 @@ async function withSesi(
 async function participantFeedbackRows(
   args: { filters: FeedbackFilters; scope: ParticipantFeedbackScope; sort: FeedbackSort },
   window: { limit: number; offset: number } | null,
-): Promise<{ rows: Omit<ParticipantFeedbackRow, "sesi">[]; total: number }> {
+): Promise<{
+  rows: ReadParticipantFeedbackRow[];
+  total: number;
+}> {
   const { filters, scope, sort } = args;
 
   // Each `all` filter yields `null` and is filtered out below; the active ones are conjoined by a
@@ -417,6 +443,8 @@ async function participantFeedbackRows(
       // mirroring how the Perjadin tab renders `createdOn`.
       submittedOn: sql<string>`to_char(${participantFeedback.submittedAt}, 'YYYY-MM-DD')`,
       submittedAt: participantFeedback.submittedAt,
+      // Read for every caller; `shownTo` keeps it only for one who may see it (#585).
+      source: participantFeedback.source,
       total: totalExpr,
     })
     .from(participantFeedback)
