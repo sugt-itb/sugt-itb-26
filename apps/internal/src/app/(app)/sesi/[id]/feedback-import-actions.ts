@@ -78,7 +78,7 @@ async function readForm(form: FormData): Promise<ReadFile> {
   if (typeof sessionId !== "string" || !(file instanceof File)) {
     throw new Error("A Feedback Import form arrived without its Session or its file.");
   }
-  if (!PERJADIN_DOCUMENT_PARTICIPANT_TYPES.some((type) => type === participantType)) {
+  if (!isParticipantType(participantType)) {
     throw new Error(`A Feedback Import arrived with Tipe Peserta ${String(participantType)}.`);
   }
   if (file.size > MAX_FEEDBACK_IMPORT_BYTES) return { outcome: "too-large" };
@@ -87,11 +87,15 @@ async function readForm(form: FormData): Promise<ReadFile> {
   return {
     outcome: "read",
     sessionId,
-    participantType: participantType as FeedbackParticipantType,
+    participantType,
     fileName: file.name,
     bytes,
     fileSha256: createHash("sha256").update(bytes).digest("hex"),
   };
+}
+
+function isParticipantType(value: unknown): value is FeedbackParticipantType {
+  return PERJADIN_DOCUMENT_PARTICIPANT_TYPES.some((type) => type === value);
 }
 
 /**

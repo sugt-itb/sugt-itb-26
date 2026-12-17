@@ -23,6 +23,7 @@ import {
   addPerson,
   addProvince,
   addSchool,
+  addSession,
   resetDatabase,
   withGrant,
 } from "./support/fixtures";
@@ -348,6 +349,19 @@ describe("the section on Detail Sesi", () => {
       const person = await signIn(fixture);
       expect(await render(person, session.id)).toBe("");
     }
+  });
+
+  it("is absent on an online Session, even for an Administrator", async () => {
+    const offline = await offlineSession();
+    const online = await addSession({
+      schoolId: offline.schoolId,
+      heldOn: "2026-11-10",
+      status: "delivered",
+    });
+    const person = await signIn({ email: "admin@itb.ac.id", grants: ["Administrator"] });
+
+    expect(await render(person, online.id)).toBe("");
+    expect(await render(person, offline.id)).toContain("Impor feedback kertas");
   });
 
   it("offers the template, the prompt and the upload on a delivered Session", async () => {

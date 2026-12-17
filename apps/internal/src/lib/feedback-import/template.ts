@@ -32,11 +32,16 @@ export type FeedbackImportHeader = (typeof FEEDBACK_IMPORT_HEADERS)[number];
 export const FEEDBACK_IMPORT_TEMPLATE_PATH = "/templat-impor-feedback.xlsx";
 
 /**
- * **The largest file the import accepts: 1 MB.** A real file is about 30 KB for 130 rows. Checked in
- * the browser before sending and again by each Server Action; it fits inside Next's default Server
- * Action body limit, which is left as it is.
+ * **The largest file the import accepts: 1 MB, decimal.** A real file is about 30 KB for 130 rows.
+ * Checked in the browser before sending and again by each Server Action.
+ *
+ * Decimal on purpose: Next's default Server Action body limit is `1mb`, which it reads as 1,048,576
+ * bytes, and that limit covers the whole multipart request — the file plus the Session id, the Tipe
+ * Peserta and the boundaries. A cap of 1,048,576 would let a file just under it pass the browser's
+ * check and then be refused by Next with a 413 before the action runs. 1,000,000 leaves ~48 KB for
+ * the rest, so a file the browser accepts always reaches the action, and the limit stays as it is.
  */
-export const MAX_FEEDBACK_IMPORT_BYTES = 1024 * 1024;
+export const MAX_FEEDBACK_IMPORT_BYTES = 1_000_000;
 
 /**
  * **The prompt for "Salin prompt AI"**. Rules 3 and 5 are deliberate: a missing name and an

@@ -14,13 +14,17 @@ import {
   MAX_FEEDBACK_IMPORT_BYTES,
 } from "-/lib/feedback-import/template";
 import { formatWib } from "-/lib/format-wib";
+import { PARTICIPANT_ASPECT_LABELS } from "-/lib/participant-feedback-copy";
 import type {
   FeedbackImportRow,
   FeedbackImportSummary,
   FeedbackParticipantType,
   SessionDetail,
 } from "@sugt/db/queries";
-import { PERJADIN_DOCUMENT_PARTICIPANT_TYPES } from "@sugt/domain";
+import {
+  PARTICIPANT_FEEDBACK_ASPECTS_BY_CLASS,
+  PERJADIN_DOCUMENT_PARTICIPANT_TYPES,
+} from "@sugt/domain";
 import { Alert, AlertDescription, AlertTitle } from "@sugt/ui/components/alert";
 import { Button } from "@sugt/ui/components/button";
 import {
@@ -71,21 +75,27 @@ export function FeedbackImportPanel({
   status: SessionDetail["status"];
   imports: FeedbackImportSummary[];
 }) {
+  const headingId = useId();
   const reasonId = useId();
 
   async function copyPrompt() {
-    await navigator.clipboard.writeText(FEEDBACK_IMPORT_AI_PROMPT);
-    toast.add({ title: "Prompt disalin" });
+    try {
+      await navigator.clipboard.writeText(FEEDBACK_IMPORT_AI_PROMPT);
+      toast.add({ title: "Prompt disalin" });
+    } catch {
+      // A browser that refuses the clipboard (an insecure origin, a denied permission) says why not.
+      toast.add({ title: "Prompt tidak bisa disalin", description: "Izinkan akses clipboard." });
+    }
   }
 
   return (
     <section
-      aria-labelledby={`${reasonId}-title`}
+      aria-labelledby={headingId}
       className="flex flex-col gap-3 border-t border-border px-4 py-5 sm:px-7"
     >
       <div>
         <h2
-          id={`${reasonId}-title`}
+          id={headingId}
           className="font-heading text-base font-medium"
         >
           Impor feedback kertas
@@ -156,6 +166,9 @@ export function FeedbackImportPanel({
   );
 }
 
+/** The cap in the words the uploader reads: 1,000,000 bytes is "1 MB". */
+const MAX_MB = MAX_FEEDBACK_IMPORT_BYTES / 1_000_000;
+
 /** What a refusal from either action reads as. `errors` and `clean` are drawn, not worded. */
 const REFUSALS: Record<
   Exclude<
@@ -164,7 +177,7 @@ const REFUSALS: Record<
   >,
   string
 > = {
-  "too-large": "File lebih dari 1 MB. File hasil templat biasanya hanya puluhan KB.",
+  "too-large": `File lebih dari ${MAX_MB} MB. File hasil templat biasanya hanya puluhan KB.`,
   "duplicate-file": "File ini sudah pernah diimpor ke sesi ini.",
   "session-not-delivered":
     "Sesi ini belum terlaksana atau sudah dibatalkan. Muat ulang halaman untuk melihat keadaannya.",
@@ -290,7 +303,7 @@ function ImportDialog({ sessionId }: { sessionId: string }) {
             </div>
 
             <div className="grid gap-1.5">
-              <Label htmlFor={fileId}>File .xlsx (maks. 1 MB)</Label>
+              <Label htmlFor={fileId}>File .xlsx (maks. {MAX_MB} MB)</Label>
               <Input
                 id={fileId}
                 type="file"
@@ -366,13 +379,6 @@ function ImportDialog({ sessionId }: { sessionId: string }) {
   );
 }
 
-const ASPECT_SHORT = {
-  hands_on_rbl: "RBL",
-  materials: "Materi",
-  instructor: "Narasumber",
-  relevance: "Relevansi",
-} as const;
-
 /** The rows as they will be stored: blank scores as "—", the written answers clamped. */
 function PreviewTable({
   rows,
@@ -381,9 +387,10 @@ function PreviewTable({
   rows: FeedbackImportRow[];
   participantType: FeedbackParticipantType | null;
 }) {
-  const aspects = (Object.keys(ASPECT_SHORT) as (keyof typeof ASPECT_SHORT)[]).filter(
-    (aspect) => aspect !== "hands_on_rbl" || participantType === "Siswa",
-  );
+  // The Aspects this Tipe Peserta is asked: Hands-on RBL only for Siswa. A GTK-MS batch is stored as
+  // GTK (`STORED_CLASS` in `@sugt/db`), whose Aspects are MS's too.
+  const aspects =
+    PARTICIPANT_FEEDBACK_ASPECTS_BY_CLASS[participantType === "GTK-MS" ? "GTK" : "Student"];
 
   return (
     <div className="grid gap-2">
@@ -399,7 +406,7 @@ function PreviewTable({
                 key={aspect}
                 className="text-right"
               >
-                {ASPECT_SHORT[aspect]}
+                {PARTICIPANT_ASPECT_LABELS[aspect]}
               </TableHead>
             ))}
             <TableHead>Komentar</TableHead>
