@@ -28,7 +28,8 @@
     "next-themes": "catalog:",
     "qrcode": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "read-excel-file": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "catalog:",
@@ -40,6 +41,7 @@
     "postgres": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "write-excel-file": "catalog:"
   }
 }
