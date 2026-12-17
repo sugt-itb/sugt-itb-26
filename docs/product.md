@@ -492,6 +492,49 @@ built from the same pieces as the Perjadin list: Sekolah, Tanggal, Jam Mulai (WI
 follow their start time the same way. The header stays in view, a row opens its Session, and the
 search box above narrows it by School.
 
+#### Impor feedback kertas — paper Participant Feedback on an offline Session
+
+Some Participants fill in a paper form instead of the link. **An offline Session's `/sesi/[id]` has a
+section, Impor feedback kertas, that brings those forms in as Participant Feedback** (#584,
+ADR-0065). It is **rendered only for a Perjadin Editor or an Administrator**; everyone else, a
+Pimpinan included, sees nothing, not a disabled section. The Server Actions and the queries refuse
+anyone else again. Online Sessions have no section.
+
+At the top are two helpers. **Unduh templat** downloads the empty `templat-impor-feedback.xlsx`.
+**Salin prompt AI** copies the prompt that tells an AI how to transcribe the scanned forms into it,
+and says _Prompt disalin_. The prompt tells the AI to leave a double-ticked score exactly as
+written ("6 & 7") rather than pick one, so the import refuses that row and a person checks the scan.
+
+**Impor file** opens the dialog, and the flow is upload, preview, commit:
+
+1. **Tipe Peserta**, Siswa or GTK-MS. Required and with no default, because a wrong pick would
+   mislabel every row. A GTK-MS file must leave the RBL columns empty.
+2. **One `.xlsx`, at most 1 MB.** A real file is about 30 KB for 130 rows.
+3. **Periksa** reads the file on the server. It writes nothing. If the file has problems, every one
+   is listed, each with its Excel row, its column and the value as read ("Baris 5 · skor-materi:
+   "6 & 7" bukan bilangan bulat 1–10"), and there is no import button: fix the file outside the
+   app and choose it again. If it is clean, the dialog shows the rows as they will be stored —
+   name, the scores with "—" for a blank, the comments clamped — and **Impor N tanggapan**.
+4. **Impor N tanggapan sends the same file again**, and the server checks it again from scratch
+   before writing; nothing the preview showed is trusted. Then the dialog closes and says
+   _N tanggapan diimpor_.
+
+The file is **all or nothing**: there is no skipping a bad row and no editing a row in the app.
+The refusals, each its own sentence:
+
+- **the file is over 1 MB;**
+- **this exact file is already imported to this Session** — _File ini sudah pernah diimpor ke sesi
+  ini_ — checked at Periksa and again at import, whatever the file is named;
+- **the Session is not delivered.** While it is still arranged, Impor file is disabled with the
+  reason _Tandai sesi terlaksana dulu_. A cancelled Session offers no upload.
+
+**Below the buttons, the Session's imports**, newest first: the file's name, its Tipe Peserta,
+"N tanggapan", who imported it and when (WIB). **Hapus** asks _Hapus impor ini? N tanggapan dari
+file ini akan dihapus dari Feedback._ and removes the import and every row it brought in. **Deleting
+is the only correction**: delete, fix the file, import again — the same file is accepted once its
+import is gone. A cancelled Session still lists its imports and still allows deleting them. An
+import and a delete each show on `/feedback` straight away, and each is written to `/log`.
+
 ### Perjadin
 
 Created inside the tool, because the Group rule is enforced at creation: **one PIC, and

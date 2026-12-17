@@ -335,6 +335,7 @@ export {
   deleteFeedbackImport,
   feedbackImportsForSession,
   importParticipantFeedback,
+  isFeedbackFileImported,
   type DeleteFeedbackImportResult,
   type FeedbackImportRow,
   type FeedbackImportSummary,

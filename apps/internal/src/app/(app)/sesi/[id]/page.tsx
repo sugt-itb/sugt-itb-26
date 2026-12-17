@@ -1,9 +1,11 @@
+import { FeedbackImportPanel } from "-/components/feedback-import-panel";
 import { FeedbackTokenDialog } from "-/components/feedback-token";
 import { FotoVideoNotice } from "-/components/foto-video-notice";
 import { FotoVideoSection } from "-/components/foto-video-section";
 import { MODE_LABELS, SessionStatusBadge } from "-/components/session-labels";
 import { SessionRecords } from "-/components/session-records";
 import { SessionWrites } from "-/components/session-writes";
+import { feedbackImportsShownTo } from "-/lib/feedback-import/shown-to";
 import { perjadinName } from "-/lib/perjadin-name";
 import { requirePerson } from "-/lib/person";
 import { canWritePerjadin, sessionDetail } from "@sugt/db/queries";
@@ -60,6 +62,8 @@ export default async function Page({ params }: PageProps<"/sesi/[id]">) {
   // An offline Session is written by its trip's Group, a Perjadin Editor or an Administrator (ADR-0048).
   const canWrite =
     session.perjadin !== null && (await canWritePerjadin(person, session.perjadin.id));
+  // Impor feedback kertas: a Perjadin Editor's or an Administrator's only, `null` for anyone else.
+  const feedbackImports = await feedbackImportsShownTo(person, session);
 
   return (
     <div className="flex min-h-full flex-col">
@@ -132,6 +136,18 @@ export default async function Page({ params }: PageProps<"/sesi/[id]">) {
       />
 
       {canWrite && <SessionWrites session={session} />}
+
+      {/*
+        Impor feedback kertas (#584, ADR-0065): a Perjadin Editor's or an Administrator's only —
+        narrower than the trip's writers above — and absent for everyone else.
+      */}
+      {feedbackImports !== null && (
+        <FeedbackImportPanel
+          sessionId={session.id}
+          status={session.status}
+          imports={feedbackImports}
+        />
+      )}
     </div>
   );
 }
