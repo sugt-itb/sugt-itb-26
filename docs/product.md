@@ -1397,7 +1397,7 @@ dapat menyelesaikannya lewat Periksa koneksi." A line with no receipt never show
 
 **Only an Administrator sees Log**, in the sidebar just above Pengaturan and at `/log`. Anyone else,
 Pimpinan included, gets the 403. It is the Activity Log: who did what to a Perjadin's money,
-receipts, documents and report, and when.
+receipts, documents and report, and to its Sessions' paper feedback, and when.
 
 A table, newest first, 50 rows a page:
 
@@ -1412,8 +1412,8 @@ A table, newest first, 50 rows a page:
 - **Perjadin** links to the trip by its name (`Kelompok 18 · 12–15 Okt 2026`), with its current PIC
   and, as a second line, the trip's Schools.
 - **Aksi** is one of Uang Perjalanan ditetapkan, Uang Perjalanan diubah, Catat transaksi, Unggah
-  bukti, Laporan dikirim, Dokumen diunggah, Dokumen dihapus, Foto/Video diunggah and Foto/Video
-  dihapus. Entries derived from data recorded
+  bukti, Laporan dikirim, Dokumen diunggah, Dokumen dihapus, Foto/Video diunggah, Foto/Video
+  dihapus, Feedback kertas diimpor and Impor feedback dihapus. Entries derived from data recorded
   before the Log existed read "(dari data lama)" after it. The two Uang Perjalanan actions are
   history only: nothing writes them since the Advance stopped being tracked (ADR-0051), and past
   entries still read as they did. Laporan dikirim is history only the same way: nothing writes it
@@ -1422,14 +1422,18 @@ A table, newest first, 50 rows a page:
   Dokumen dihapus are history only too, since nothing uploads or deletes a document (ADR-0061); the
   Dokumen filter still finds them.
 - **Rincian** says what changed. A transaction's row links to its folder in Drive, when it has one;
-  a document's or a Foto & Video file's row links to that file while it stands.
+  a document's or a Foto & Video file's row links to that file while it stands. A Feedback Import's
+  row reads `SMA Contoh 1 · Sesi 2 Luring · Siswa · 24 tanggapan · rekap.xlsx` — the School, the
+  Session's Sesi, the Tipe Peserta, how many responses and the file — and still reads so after the
+  import is deleted (#582). Its Perjadin is the Session's.
 
 **Above the table**, a search box, an Aksi filter and a Rentang tanggal:
 
 - the search matches, ignoring case, the email, the trip's Kelompok (its Sub-Cluster's name), its
   Schools, its PIC's name, and the Aksi and Rincian text;
-- Aksi is Semua, Uang Perjalanan, Catat transaksi, Unggah bukti, Dokumen, Foto & Video or Laporan
-  dikirim; Uang Perjalanan and Laporan dikirim now find history only;
+- Aksi is Semua, Uang Perjalanan, Catat transaksi, Unggah bukti, Dokumen, Foto & Video, Feedback
+  kertas or Laporan dikirim; Uang Perjalanan and Laporan dikirim now find history only, and Feedback
+  kertas finds both a Feedback Import and its deletion;
 - Rentang tanggal is two WIB dates, dari and sampai, both included.
 
 They combine, and **all of them are in the URL**, with the page number, so a view can be bookmarked.

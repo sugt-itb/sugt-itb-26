@@ -1103,7 +1103,8 @@ function PerjadinCard({ row }: { row: PerjadinFeedbackRow }) {
  *
  * **The score's rendering is the concern signal.** A score at or below 7 is a red `destructive`
  * pill; a score above 7 is a plain bold number with no pill, so the eye lands on the low ones. A
- * missing score — a Siswa's Hands-on RBL filed before it was asked (#446) — reads "—".
+ * missing score — a Siswa's Hands-on RBL filed before it was asked (#446), or a Rating a paper form
+ * left blank (#582) — reads "—".
  */
 function AspectRow({
   label,

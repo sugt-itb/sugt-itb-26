@@ -796,6 +796,7 @@ export async function resetDatabase() {
       public."class_record",
       public."session_record",
       public."participant_feedback",
+      public."participant_feedback_import",
       public."session_feedback_token",
       public."perjadin_evaluation",
       public."perjadin_feedback_token",

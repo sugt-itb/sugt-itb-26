@@ -194,7 +194,7 @@ describe("the feedback sections", () => {
     expect(participantFeedback).toMatchObject({ narasumber: 8.4, materi: 8.3, relevansi: 8.2 });
     // The card renders `toFixed(1)` of the same number, so it reads the same digits.
     expect(
-      [peserta.instructor, peserta.materials, peserta.relevance].map((v) => v.toFixed(1)),
+      [peserta.instructor, peserta.materials, peserta.relevance].map((v) => v!.toFixed(1)),
     ).toEqual(["8.4", "8.3", "8.2"]);
   });
 });

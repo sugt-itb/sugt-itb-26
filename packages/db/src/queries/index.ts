@@ -332,6 +332,16 @@ export {
   type PerjadinEvaluationRatings,
 } from "./perjadin-evaluation";
 export {
+  deleteFeedbackImport,
+  feedbackImportsForSession,
+  importParticipantFeedback,
+  type DeleteFeedbackImportResult,
+  type FeedbackImportRow,
+  type FeedbackImportSummary,
+  type ImportParticipantFeedbackResult,
+  type NewFeedbackImport,
+} from "./feedback-import";
+export {
   issueFeedbackToken,
   submitParticipantFeedback,
   type IssueFeedbackTokenResult,

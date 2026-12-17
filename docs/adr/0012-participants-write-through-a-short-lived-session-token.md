@@ -3,6 +3,11 @@
 > **Partially superseded by [ADR-0049](./0049-feedback-links-never-expire-and-are-never-replaced.md).**
 > The link is no longer short-lived and issuing no longer replaces it: a Session's link never
 > expires, "Tampilkan QR" returns the one it has, and a Session may hold several. The rest stands.
+>
+> **Amended by [ADR-0065](./0065-paper-participant-feedback-is-imported-by-a-perjadin-editor-or-administrator.md)
+> (2026-12-17).** The token is no longer the only writer of `participant_feedback`: a Perjadin Editor
+> or an Administrator, signed in, may bring in paper feedback through a Feedback Import. The link
+> stays the only way a Participant writes.
 
 Participants — the people taught at a Session — may leave Feedback on it without signing in, through one link per Session that is live only briefly. Their submissions land in `participant_feedback`, never in a Session Record.
 
