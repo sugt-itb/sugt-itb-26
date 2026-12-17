@@ -784,4 +784,6 @@ export type PerjadinDocumentKind = (typeof PERJADIN_DOCUMENT_KINDS)[number];
  * may yet diverge. Mirrored by `perjadin_document_participant_type_check`.
  */
 export const PERJADIN_DOCUMENT_PARTICIPANT_TYPES = ["Siswa", "GTK-MS"] as const;
+// Also the Tipe Peserta of a Feedback Import (#582), mirrored by
+// `participant_feedback_import_participant_type_check`: `/feedback`'s split is the Daftar Hadir's.
 export type PerjadinDocumentParticipantType = (typeof PERJADIN_DOCUMENT_PARTICIPANT_TYPES)[number];

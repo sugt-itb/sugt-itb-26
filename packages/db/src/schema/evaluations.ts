@@ -1,4 +1,9 @@
-import type { ClassKind, ParticipantFeedbackSource, PerjadinEvaluationRole } from "@sugt/domain";
+import type {
+  ClassKind,
+  ParticipantFeedbackSource,
+  PerjadinDocumentParticipantType,
+  PerjadinEvaluationRole,
+} from "@sugt/domain";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -231,8 +236,9 @@ export const participantFeedbackImport = pgTable(
     sessionId: uuid("session_id")
       .notNull()
       .references(() => session.id, { onDelete: "cascade" }),
-    // The Tipe Peserta, the same two values `/feedback` filters by (`FeedbackParticipantType`).
-    participantType: text("participant_type").$type<"Siswa" | "GTK-MS">().notNull(),
+    // The Tipe Peserta `/feedback` filters by (`FeedbackParticipantType`). The CHECK mirrors
+    // `PERJADIN_DOCUMENT_PARTICIPANT_TYPES`, the Daftar Hadir Peserta's cohort, rather than a new list.
+    participantType: text("participant_type").$type<PerjadinDocumentParticipantType>().notNull(),
     fileName: text("file_name").notNull(),
     fileSha256: text("file_sha256").notNull(),
     rowCount: integer("row_count").notNull(),

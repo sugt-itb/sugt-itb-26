@@ -5,6 +5,7 @@ import {
   importParticipantFeedback,
   NO_FEEDBACK_FILTERS,
   NO_PARTICIPANT_FEEDBACK_SCOPE,
+  participantFeedbackAverages,
   participantFeedbackFigures,
   participantFeedbackPage,
   schoolDetail,
@@ -124,6 +125,16 @@ describe("a paper row missing a Rating, read from the database", () => {
       instructor: 7,
       relevance: 10,
     });
+  });
+
+  it("gives the cards no average, not 0.0, for an Aspect no response in scope Rated", async () => {
+    const { editor } = await importedOnto([
+      paperRow("Budi Contoh", { materials: 9, instructor: 6 }),
+    ]);
+
+    await expect(
+      participantFeedbackAverages(editor, NO_PARTICIPANT_FEEDBACK_SCOPE),
+    ).resolves.toEqual({ handsOnRbl: null, materials: 9, instructor: 6, relevance: null });
   });
 
   it("counts only the Ratings given on the School's page, and finds the concern among them", async () => {

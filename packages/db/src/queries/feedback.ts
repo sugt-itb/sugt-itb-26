@@ -1,5 +1,6 @@
 import {
   type ClassKind,
+  type PerjadinDocumentParticipantType,
   type PerjadinEvaluationRole,
   rankBySchool,
   type SessionMode,
@@ -111,11 +112,12 @@ export const NO_FEEDBACK_FILTERS: FeedbackFilters = {
 
 /**
  * **The Peserta tab's Tipe Peserta** (#487): the two-way split of the Daftar Hadir Peserta sheets.
- * `Siswa` is the Student Class; `GTK-MS` is the GTK and MS Classes together. A filter
- * value, not a stored one — a Participant still picks GTK, MS or Siswa — so it lives beside the query
- * rather than in `@sugt/domain`, whose sets are glossary terms or the values a column holds.
+ * `Siswa` is the Student Class; `GTK-MS` is the GTK and MS Classes together. A Participant still
+ * picks GTK, MS or Siswa, so on `participant_feedback` it is a filter over `class_kind`. It is
+ * stored only as a Feedback Import's `participant_type` (#582), whose CHECK mirrors the same
+ * domain list: `PERJADIN_DOCUMENT_PARTICIPANT_TYPES`, the cohort a Daftar Hadir Peserta is for.
  */
-export type FeedbackParticipantType = "Siswa" | "GTK-MS";
+export type FeedbackParticipantType = PerjadinDocumentParticipantType;
 
 /** Which stored Classes each Tipe Peserta keeps. */
 const PARTICIPANT_TYPE_CLASSES: Record<FeedbackParticipantType, ClassKind[]> = {
@@ -172,7 +174,7 @@ const sessionTimeZoneExpr = sql<TimeZone>`case when ${session.mode} = 'online' t
  * so a Session carries the number the `/monitoring` matrix and the planning note give it. A cancelled
  * Session has none.
  */
-async function sesiNumbers(schoolIds: string[]): Promise<Map<string, number>> {
+export async function sesiNumbers(schoolIds: string[]): Promise<Map<string, number>> {
   const numbers = new Map<string, number>();
   if (schoolIds.length === 0) return numbers;
   const live = await db
@@ -435,12 +437,16 @@ async function participantFeedbackRows(
   return rowsAndTotal(await (window ? query.limit(window.limit).offset(window.offset) : query));
 }
 
-/** The Peserta tab's four summary averages. Hands-on RBL's is `null` until any row has one. */
+/**
+ * The Peserta tab's four summary averages. Each is `null` while no response in scope Rated it:
+ * Hands-on RBL until any row has one, and any of the other three once a paper row leaves it blank
+ * across a whole scope (#582). An empty scope reads `0` for those three instead.
+ */
 export type ParticipantFeedbackAverages = {
   handsOnRbl: number | null;
-  instructor: number;
-  materials: number;
-  relevance: number;
+  instructor: number | null;
+  materials: number | null;
+  relevance: number | null;
 };
 
 /**
@@ -514,11 +520,14 @@ export async function participantFeedbackAverages(
   scope: ParticipantFeedbackScope,
 ): Promise<ParticipantFeedbackAverages> {
   const figures = await participantFeedbackFigures(caller, scope);
+  // Only an empty scope reads 0. A scope with responses but no Rating of an Aspect — every paper row
+  // in it left that box blank (#582) — has no average for it, shown as "—", never "0.0".
+  const orZero = (value: number | null) => (figures.responseCount === 0 ? (value ?? 0) : value);
   return {
     handsOnRbl: figures.handsOnRbl,
-    instructor: figures.instructor ?? 0,
-    materials: figures.materials ?? 0,
-    relevance: figures.relevance ?? 0,
+    instructor: orZero(figures.instructor),
+    materials: orZero(figures.materials),
+    relevance: orZero(figures.relevance),
   };
 }
 

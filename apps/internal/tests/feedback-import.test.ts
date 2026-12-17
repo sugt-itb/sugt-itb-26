@@ -224,6 +224,26 @@ describe("which Sessions take an import", () => {
 });
 
 describe("what an import writes", () => {
+  it("writes nothing when one row is refused partway through", async () => {
+    const editor = await staff("editor@itb.ac.id", ["Perjadin Editor"]);
+    const { session } = await offlineSession();
+
+    // Hands-on RBL on a GTK-MS row: the second row fails its CHECK after the batch and Log are queued.
+    await expect(
+      importParticipantFeedback(
+        editor,
+        input(session.id, {
+          participantType: "GTK-MS",
+          rows: [row("Guru Satu"), row("Guru Dua", { hands_on_rbl: 8 })],
+        }),
+      ),
+    ).rejects.toThrow();
+
+    expect(await feedbackRows()).toEqual([]);
+    expect(await db.select().from(schema.participantFeedbackImport)).toEqual([]);
+    expect(await db.select().from(schema.activityLog)).toEqual([]);
+  });
+
   it("writes the batch, its paper rows and the Log entry", async () => {
     const editor = await staff("editor@itb.ac.id", ["Perjadin Editor"]);
     const admin = await staff("admin@itb.ac.id", ["Administrator"]);

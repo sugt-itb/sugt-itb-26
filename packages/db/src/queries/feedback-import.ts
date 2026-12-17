@@ -1,5 +1,5 @@
-import { OFFLINE_SESSION_DURATION_MINUTES, rankBySchool, type ClassKind } from "@sugt/domain";
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { OFFLINE_SESSION_DURATION_MINUTES, type ClassKind } from "@sugt/domain";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 import { db } from "../client";
 import { session } from "../schema/delivery";
@@ -8,11 +8,12 @@ import { person } from "../schema/people";
 import { province, school } from "../schema/reference";
 import { logActivity, type FeedbackImportLogDetails } from "./activity-log";
 import type { Person } from "./caller";
-import type { FeedbackParticipantType } from "./feedback";
-import type {
-  ParticipantFeedbackAnswers,
-  ParticipantFeedbackComments,
-  ParticipantFeedbackRatings,
+import { sesiNumbers, type FeedbackParticipantType } from "./feedback";
+import {
+  blankToNull,
+  type ParticipantFeedbackAnswers,
+  type ParticipantFeedbackComments,
+  type ParticipantFeedbackRatings,
 } from "./participant-feedback";
 import { requireGrant } from "./staff-only";
 
@@ -87,7 +88,7 @@ const STORED_CLASS: Record<FeedbackParticipantType, ClassKind> = {
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** The IANA zone each Time Zone stands for, for Postgres's `at time zone`. */
-const IANA_ZONE = sql`case ${province.timeZone} when 'WIB' then 'Asia/Jakarta' when 'WITA' then 'Asia/Makassar' else 'Asia/Jayapura' end`;
+const IANA_ZONE = sql`case ${province.timeZone} when 'WIB' then 'Asia/Jakarta' when 'WITA' then 'Asia/Makassar' when 'WIT' then 'Asia/Jayapura' end`;
 
 /**
  * The Session, locked, with what the Log entry and the rows need: its mode and status, its Perjadin,
@@ -119,32 +120,30 @@ async function lockedSession(tx: Tx, sessionId: string) {
   return found ?? null;
 }
 
-/** The Session's offline Sesi (ADR-0027): its rank among its School's live offline Sessions. */
-async function offlineSesi(tx: Tx, schoolId: string, sessionId: string): Promise<number | null> {
-  const live = await tx
-    .select({
-      id: session.id,
-      schoolId: session.schoolId,
-      heldOn: session.heldOn,
-      startsAt: session.startsAt,
-    })
-    .from(session)
-    .where(
-      and(
-        eq(session.schoolId, schoolId),
-        eq(session.mode, "offline"),
-        ne(session.status, "cancelled"),
-      ),
-    );
-  const ranked = rankBySchool(live).get(schoolId) ?? [];
-  const index = ranked.findIndex((row) => row.id === sessionId);
-  return index === -1 ? null : index + 1;
-}
-
-/** A blank comment or answer stores nothing, as on the link path. */
-function trimmed(value: string | null): string | null {
-  const text = value?.trim() ?? "";
-  return text === "" ? null : text;
+/**
+ * What a `feedback_*` Log entry records: the batch and its Session — date, Sesi (ADR-0027, by the
+ * one ranking `/feedback` uses) and School — so the entry still reads after the batch is deleted.
+ */
+async function logDetails(
+  current: NonNullable<Awaited<ReturnType<typeof lockedSession>>>,
+  batch: {
+    id: string;
+    participantType: FeedbackParticipantType;
+    fileName: string;
+    rowCount: number;
+  },
+): Promise<FeedbackImportLogDetails> {
+  const sesi = await sesiNumbers([current.schoolId]);
+  return {
+    importId: batch.id,
+    sessionId: current.id,
+    heldOn: current.heldOn,
+    sesi: sesi.get(current.id) ?? null,
+    schoolName: current.schoolName,
+    participantType: batch.participantType,
+    fileName: batch.fileName,
+    rowCount: batch.rowCount,
+  };
 }
 
 /**
@@ -218,12 +217,12 @@ export async function importParticipantFeedback(
         materials: row.ratings.materials,
         instructor: row.ratings.instructor,
         relevance: row.ratings.relevance,
-        handsOnRblComment: trimmed(row.comments.hands_on_rbl),
-        materialsComment: trimmed(row.comments.materials),
-        instructorComment: trimmed(row.comments.instructor),
-        relevanceComment: trimmed(row.comments.relevance),
-        knowledgeGain: trimmed(row.answers.knowledgeGain),
-        suggestions: trimmed(row.answers.suggestions),
+        handsOnRblComment: blankToNull(row.comments.hands_on_rbl),
+        materialsComment: blankToNull(row.comments.materials),
+        instructorComment: blankToNull(row.comments.instructor),
+        relevanceComment: blankToNull(row.comments.relevance),
+        knowledgeGain: blankToNull(row.answers.knowledgeGain),
+        suggestions: blankToNull(row.answers.suggestions),
         submittedAt: current.endsAt,
         source: "paper" as const,
         importId,
@@ -232,16 +231,12 @@ export async function importParticipantFeedback(
 
     await logActivity(tx, caller, current.perjadinId, {
       action: "feedback_imported",
-      details: {
-        importId,
-        sessionId: current.id,
-        heldOn: current.heldOn,
-        sesi: await offlineSesi(tx, current.schoolId, current.id),
-        schoolName: current.schoolName,
+      details: await logDetails(current, {
+        id: importId,
         participantType: input.participantType,
         fileName: input.fileName,
         rowCount: input.rows.length,
-      },
+      }),
     });
 
     return { outcome: "imported", importId, rowCount: input.rows.length };
@@ -283,19 +278,9 @@ export async function deleteFeedbackImport(
 
     await tx.delete(participantFeedbackImport).where(eq(participantFeedbackImport.id, batch.id));
 
-    const details: FeedbackImportLogDetails = {
-      importId: batch.id,
-      sessionId: current.id,
-      heldOn: current.heldOn,
-      sesi: await offlineSesi(tx, current.schoolId, current.id),
-      schoolName: current.schoolName,
-      participantType: batch.participantType,
-      fileName: batch.fileName,
-      rowCount: batch.rowCount,
-    };
     await logActivity(tx, caller, current.perjadinId, {
       action: "feedback_import_deleted",
-      details,
+      details: await logDetails(current, batch),
     });
 
     return { outcome: "deleted" };

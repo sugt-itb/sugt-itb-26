@@ -1063,7 +1063,9 @@ two together. Migration 0060 added both columns, and every row filed before it b
   does.
 - **Its `submitted_at` is the Session's end**: `held_on + starts_at + 2h15m`
   (`OFFLINE_SESSION_DURATION_MINUTES`), read in the School's Province's Time Zone, computed in SQL.
-- **GTK-MS rows are stored as `GTK`**: the paper form doesn't say which Class.
+- **GTK-MS rows are stored as `GTK`**: the paper form doesn't say which Class. The batch's
+  `participant_type` CHECK mirrors `PERJADIN_DOCUMENT_PARTICIPANT_TYPES`, the Daftar Hadir Peserta's
+  cohort, which is the split `/feedback`'s Tipe Peserta already follows; there is no third list.
 - **One file once per Session**: `unique (session_id, file_sha256)` on the batch. Deleting the batch
   deletes its rows (`on delete cascade`) and frees the hash. There is no row editing.
 - **Who:** only a Perjadin Editor or an Administrator, checked in each of
