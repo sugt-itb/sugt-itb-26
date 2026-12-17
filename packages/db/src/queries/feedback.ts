@@ -250,9 +250,10 @@ export type ParticipantFeedbackRow = {
   timeZone: TimeZone;
   /** The Student Class's alone (#446); null on GTK, MS and Siswa rows filed before it existed. */
   handsOnRbl: number | null;
-  materials: number;
-  instructor: number;
-  relevance: number;
+  /** Null only on a paper row whose Participant ticked nothing for it (#582, ADR-0065). */
+  materials: number | null;
+  instructor: number | null;
+  relevance: number | null;
   /** The mean of the Ratings present, computed in SQL as numeric and mapped to Number. */
   rowAverage: number;
   handsOnRblComment: string | null;
@@ -270,10 +271,12 @@ export type ParticipantFeedbackRow = {
 /**
  * The raw, unrounded row average — the expression `reviewType` gates on and the row carries —
  * **over the Ratings present**, as `perjadinRowAverageExpr` is for a missing `lodging`. A row with
- * no Hands-on RBL Rating averages its three; one with it, all four. A missing Rating never counts
- * as 0.
+ * no Hands-on RBL Rating averages its three; one with it, all four; a paper row missing one more
+ * (#582) averages the rest. A missing Rating never counts as 0, and never makes the average NULL:
+ * every row has at least one Rating (`participant_feedback_paper_rates_one_check` and
+ * `participant_feedback_link_rates_all_check`), so the divisor is never zero.
  */
-const rowAverageExpr = sql<number>`(${participantFeedback.materials} + ${participantFeedback.instructor} + ${participantFeedback.relevance} + coalesce(${participantFeedback.handsOnRbl}, 0)) / (3.0 + (case when ${participantFeedback.handsOnRbl} is null then 0 else 1 end))`;
+const rowAverageExpr = sql<number>`(coalesce(${participantFeedback.handsOnRbl}, 0) + coalesce(${participantFeedback.materials}, 0) + coalesce(${participantFeedback.instructor}, 0) + coalesce(${participantFeedback.relevance}, 0))::numeric / num_nonnulls(${participantFeedback.handsOnRbl}, ${participantFeedback.materials}, ${participantFeedback.instructor}, ${participantFeedback.relevance})`;
 
 /**
  * Turn one filter into its predicate, or `null` when it is `all`. `le7` → `<= 7`, `gt7` → `> 7`,

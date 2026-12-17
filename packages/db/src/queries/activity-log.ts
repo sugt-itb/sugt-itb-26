@@ -20,6 +20,7 @@ import { person } from "../schema/people";
 import { subCluster } from "../schema/reference";
 import { activityLog, perjadin, perjadinDocument, transaction } from "../schema/travel";
 import type { Person } from "./caller";
+import type { FeedbackParticipantType } from "./feedback";
 import { tripSchoolNames } from "./perjadin-naming";
 import { requireGrant } from "./staff-only";
 
@@ -62,6 +63,22 @@ export type FootageLogDetails = {
   originalFilename: string;
   heldOn: string;
   schoolName: string;
+};
+
+/**
+ * What a `feedback_*` entry records of one Feedback Import (#582, ADR-0065): enough to read after the
+ * batch is deleted — its Session's date, Sesi and School, its Tipe Peserta, file and row count.
+ * `sesi` is the Session's offline Sesi (ADR-0027) when the entry was written.
+ */
+export type FeedbackImportLogDetails = {
+  importId: string;
+  sessionId: string;
+  heldOn: string;
+  sesi: number | null;
+  schoolName: string;
+  participantType: FeedbackParticipantType;
+  fileName: string;
+  rowCount: number;
 };
 
 /**
@@ -119,6 +136,8 @@ export type ActivityLogDetails = {
     /** The receipts the line held, trashed with it. */
     receiptCount: number;
   };
+  feedback_imported: FeedbackImportLogDetails;
+  feedback_import_deleted: FeedbackImportLogDetails;
 };
 
 /** One act: its action and the details shaped for it. */
@@ -187,7 +206,17 @@ export function activityLogRincian(entry: ActivityLogEntry): string {
     case "footage_uploaded":
     case "footage_deleted":
       return footageRincian(entry.details);
+    case "feedback_imported":
+    case "feedback_import_deleted":
+      return feedbackImportRincian(entry.details);
   }
+}
+
+/** One Feedback Import as one line — `SMA Contoh 1 · Sesi 2 Luring · Siswa · 24 tanggapan · rekap.xlsx`. */
+function feedbackImportRincian(details: FeedbackImportLogDetails): string {
+  const { schoolName, sesi, participantType, rowCount, fileName } = details;
+  const session = sesi === null ? "Luring" : `Sesi ${sesi} Luring`;
+  return [schoolName, session, participantType, `${rowCount} tanggapan`, fileName].join(" · ");
 }
 
 /**
@@ -249,7 +278,8 @@ export const ACTIVITY_LOG_PAGE_SIZE = 50;
  * Hapus (ADR-0050). Uang Perjalanan and Laporan dikirim find history only — nothing writes `advance_*`
  * (ADR-0051) or `report_filed` (ADR-0055) any more. Nothing writes `transaction_recorded` either
  * (#541), so that filter finds past entries plus Transaksi dihapus, which is still written. Dokumen
- * finds history only too: nothing uploads or deletes a Perjadin Document (ADR-0061, #559).
+ * finds history only too: nothing uploads or deletes a Perjadin Document (ADR-0061, #559). Feedback
+ * kertas covers a Feedback Import and its deletion (#582).
  */
 export const ACTIVITY_LOG_AKSI_FILTERS = {
   "uang-perjalanan": { label: "Uang Perjalanan", actions: ["advance_set", "advance_changed"] },
@@ -260,6 +290,10 @@ export const ACTIVITY_LOG_AKSI_FILTERS = {
   "unggah-bukti": { label: "Unggah bukti", actions: ["evidence_uploaded", "evidence_deleted"] },
   dokumen: { label: "Dokumen", actions: ["document_uploaded", "document_deleted"] },
   "foto-video": { label: "Foto & Video", actions: ["footage_uploaded", "footage_deleted"] },
+  "feedback-kertas": {
+    label: "Feedback kertas",
+    actions: ["feedback_imported", "feedback_import_deleted"],
+  },
   laporan: { label: "Laporan dikirim", actions: ["report_filed"] },
 } as const satisfies Record<string, { label: string; actions: readonly ActivityLogAction[] }>;
 export type ActivityLogAksiFilter = keyof typeof ACTIVITY_LOG_AKSI_FILTERS;

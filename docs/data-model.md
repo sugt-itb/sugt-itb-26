@@ -950,10 +950,10 @@ create table participant_feedback (
   class_kind  text not null check (class_kind in ('GTK', 'MS', 'Student')),
   name        text not null,
 
-  hands_on_rbl smallint        check (hands_on_rbl between 1 and 10),   -- Student Class only (#446)
-  materials   smallint not null check (materials  between 1 and 10),
-  instructor  smallint not null check (instructor between 1 and 10),
-  relevance   smallint not null check (relevance  between 1 and 10),
+  hands_on_rbl smallint check (hands_on_rbl between 1 and 10),   -- Student Class only (#446)
+  materials   smallint check (materials  between 1 and 10),       -- null only on a paper row (#582)
+  instructor  smallint check (instructor between 1 and 10),
+  relevance   smallint check (relevance  between 1 and 10),
 
   hands_on_rbl_comment text,
   materials_comment    text,
@@ -963,7 +963,28 @@ create table participant_feedback (
   suggestions          text,                                         -- not Aspects
   submitted_at         timestamptz not null default now(),
 
-  check (class_kind = 'Student' or (hands_on_rbl is null and hands_on_rbl_comment is null))
+  source      text not null default 'link' check (source in ('link', 'paper')),   -- #582
+  import_id   uuid references participant_feedback_import (id) on delete cascade,
+
+  check (class_kind = 'Student' or (hands_on_rbl is null and hands_on_rbl_comment is null)),
+  check ((source = 'link') = (import_id is null)),
+  check (source = 'paper' or (materials is not null and instructor is not null
+                              and relevance is not null)),
+  check (source = 'link' or coalesce(hands_on_rbl, materials, instructor, relevance) is not null)
+);
+
+create index participant_feedback_import_id_idx on participant_feedback (import_id);
+
+create table participant_feedback_import (
+  id                     uuid primary key default gen_random_uuid(),
+  session_id             uuid not null references session (id) on delete cascade,
+  participant_type       text not null check (participant_type in ('Siswa', 'GTK-MS')),
+  file_name              text not null,
+  file_sha256            text not null,
+  row_count              integer not null check (row_count > 0),
+  imported_by_person_id  uuid not null references person (id),
+  imported_at            timestamptz not null default now(),
+  unique (session_id, file_sha256)
 );
 
 create index participant_feedback_concerns_idx
@@ -1022,6 +1043,33 @@ attendee list — [ADR-0009](./adr/0009-the-tool-tracks-delivery-not-outcomes.md
 building one, which is also why per-Participant tokens were rejected: they need exactly the list
 that does not exist. Nothing prevents one person submitting twice or a forwarded link being used
 by somebody who was not there. **Participant Feedback is indicative, not a census.**
+
+### Paper feedback: the Feedback Import
+
+**A row arrives through the link or from paper**
+([#582](https://github.com/sugt-itb/sugt-itb-26/issues/582),
+[ADR-0065](./adr/0065-paper-participant-feedback-is-imported-by-a-perjadin-editor-or-administrator.md)).
+A `participant_feedback_import` row is one **Feedback Import**: one transcribed `.xlsx` for one
+delivered offline Session and one Tipe Peserta. Its rows carry `source = 'paper'` and point at it
+through `import_id`; every link row has `source = 'link'` and no `import_id`, and a CHECK ties the
+two together. Migration 0060 added both columns, and every row filed before it became a link row.
+
+- **A paper row may miss a Rating.** `materials`, `instructor` and `relevance` are nullable, but a
+  CHECK still requires all three on a link row, and another requires at least one Rating, Hands-on
+  RBL included, on a paper row. "Hands-on RBL required for Siswa" stays on the link path only.
+  `least()` and `avg()` skip a NULL, and the `/feedback` row average is the mean of the Ratings
+  present, so no reader counts a missing Rating as 0.
+- **A paper row must carry a name.** `importParticipantFeedback` refuses a blank one, as the parser
+  does.
+- **Its `submitted_at` is the Session's end**: `held_on + starts_at + 2h15m`
+  (`OFFLINE_SESSION_DURATION_MINUTES`), read in the School's Province's Time Zone, computed in SQL.
+- **GTK-MS rows are stored as `GTK`**: the paper form doesn't say which Class.
+- **One file once per Session**: `unique (session_id, file_sha256)` on the batch. Deleting the batch
+  deletes its rows (`on delete cascade`) and frees the hash. There is no row editing.
+- **Who:** only a Perjadin Editor or an Administrator, checked in each of
+  `importParticipantFeedback`, `deleteFeedbackImport` and `feedbackImportsForSession`. Offline,
+  delivered Sessions only. The import and the deletion are each logged in the same transaction.
+- **Provenance is shown only to those two Grants.** Everyone else reads a paper row like a link row.
 
 ---
 
@@ -1920,7 +1968,8 @@ create table activity_log (
                      'evidence_uploaded', 'report_filed',
                      'document_uploaded', 'document_deleted',
                      'footage_uploaded', 'footage_deleted',
-                     'evidence_deleted', 'transaction_deleted')),
+                     'evidence_deleted', 'transaction_deleted',
+                     'feedback_imported', 'feedback_import_deleted')),
   details          jsonb not null,
   search_text      text not null,
   backfilled       boolean not null default false
@@ -1934,22 +1983,24 @@ Administrator on `/log`. The `action` values are character for character `ACTIVI
 `packages/domain/src/index.ts`. The two `document_*` values went into the CHECK with the rest, so the
 Dokumen uploads and Hapus needed no CHECK migration; both are history only since ADR-0061 (#559). The `footage_*` pair widened it in migration
 0044, and the two money deletes, `evidence_deleted` and `transaction_deleted` (ADR-0050), in
-migration 0049 — one migration for both.
+migration 0049 — one migration for both. The two `feedback_*` values (#582) widened it in migration 0060.
 
 **Each entry is written in the same database transaction as the change it records**, so a refused
 or failed write logs nothing. The money writes log as below, each through `logActivity` in
 `queries/activity-log.ts`; the Foto & Video writes are described with their table, and nothing
 writes `document_uploaded` or `document_deleted` since ADR-0061:
 
-| Write                       | `action`               | `details`                                                                                             |
-| --------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| nothing, since ADR-0051     | `advance_set`          | `{ amountIdr }`; history only — past rows stay readable (#464)                                        |
-| nothing, since ADR-0051     | `advance_changed`      | `{ fromIdr, toIdr }`; history only, like `advance_set`                                                |
-| nothing, since ADR-0060     | `transaction_recorded` | `{ transactionId, category, amountIdr, participantType, spentOn, receiptCount }`; history only (#541) |
-| `attachTransactionEvidence` | `evidence_uploaded`    | `{ transactionId, category, amountIdr, spentOn, added, total }`                                       |
-| `deleteTransactionEvidence` | `evidence_deleted`     | `{ transactionId, evidenceId, category, amountIdr, spentOn, left }`, a copy (#462)                    |
-| `deleteTransaction`         | `transaction_deleted`  | as `transaction_recorded`, plus `description`; a copy (#463)                                          |
-| nothing, since ADR-0055     | `report_filed`         | `{ transactionCount, totalIdr }`; history only — Laporkan is gone (#489)                              |
+| Write                       | `action`                  | `details`                                                                                             |
+| --------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------- |
+| nothing, since ADR-0051     | `advance_set`             | `{ amountIdr }`; history only — past rows stay readable (#464)                                        |
+| nothing, since ADR-0051     | `advance_changed`         | `{ fromIdr, toIdr }`; history only, like `advance_set`                                                |
+| nothing, since ADR-0060     | `transaction_recorded`    | `{ transactionId, category, amountIdr, participantType, spentOn, receiptCount }`; history only (#541) |
+| `attachTransactionEvidence` | `evidence_uploaded`       | `{ transactionId, category, amountIdr, spentOn, added, total }`                                       |
+| `deleteTransactionEvidence` | `evidence_deleted`        | `{ transactionId, evidenceId, category, amountIdr, spentOn, left }`, a copy (#462)                    |
+| `deleteTransaction`         | `transaction_deleted`     | as `transaction_recorded`, plus `description`; a copy (#463)                                          |
+| nothing, since ADR-0055     | `report_filed`            | `{ transactionCount, totalIdr }`; history only — Laporkan is gone (#489)                              |
+| `importParticipantFeedback` | `feedback_imported`       | `{ importId, sessionId, heldOn, sesi, schoolName, participantType, fileName, rowCount }` (#582)       |
+| `deleteFeedbackImport`      | `feedback_import_deleted` | as `feedback_imported`, a copy taken as the batch is deleted                                          |
 
 **`actor_email` is a copy**, taken when the act happens, so the row stays true if the Person's email
 later changes. **`search_text`** is the Aksi and Rincian text `/log` shows, lower-cased once at
@@ -2210,7 +2261,9 @@ database, so the bucket has to exist before the first Story can be written — i
 launch gate, not a follow-up.
 
 Participant Feedback uploads nothing, and should not start. A file upload on an
-unauthenticated route is a different risk from a text field on one.
+unauthenticated route is a different risk from a text field on one. A Feedback Import (#582) is a
+signed-in Perjadin Editor's or Administrator's upload, and it stores no file: the `.xlsx` is parsed
+into rows and only its name and SHA-256 are kept.
 
 This is [ADR-0001](./adr/0001-public-site-reads-aggregates-only.md) held at the storage layer,
 the same way the package split holds it in code: a bucket boundary is not a policy anyone can
@@ -2568,14 +2621,14 @@ point needed a sibling for "no Person at all, but a valid secret". It does, and 
 a type rather than a second guard. Each kind of caller that reaches `@sugt/db` is its own named
 type rather than one type with optional fields:
 
-| Caller                   | Is                                                      | May read                        | May write                              |
-| ------------------------ | ------------------------------------------------------- | ------------------------------- | -------------------------------------- |
-| `Person`                 | somebody signed in whose `person` row is still `active` | delivery and money              | their own records; money only if Staff |
-| `ServiceCaller`          | `@sugt/public`, holding `AGGREGATES_SECRET`             | the four aggregate payloads     | nothing                                |
-| `UnifiedDashboardCaller` | the company's Unified Dashboard, with a verified JWT    | the Programme summary; no money | nothing                                |
-| `ParticipantToken`       | a live Session feedback token                           | nothing                         | `participant_feedback` only            |
-| `PerjadinToken`          | a live Perjadin feedback token                          | nothing                         | `perjadin_evaluation` only             |
-| `CronCaller`             | Vercel Cron, holding `CRON_SECRET` (#562)               | the company Drive's bookkeeping | the same; nothing a person entered     |
+| Caller                   | Is                                                      | May read                        | May write                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Person`                 | somebody signed in whose `person` row is still `active` | delivery and money              | their own records; money only if Staff; `participant_feedback` and `participant_feedback_import` through a Feedback Import, only as a Perjadin Editor or Administrator (#582) |
+| `ServiceCaller`          | `@sugt/public`, holding `AGGREGATES_SECRET`             | the four aggregate payloads     | nothing                                                                                                                                                                       |
+| `UnifiedDashboardCaller` | the company's Unified Dashboard, with a verified JWT    | the Programme summary; no money | nothing                                                                                                                                                                       |
+| `ParticipantToken`       | a live Session feedback token                           | nothing                         | `participant_feedback` only                                                                                                                                                   |
+| `PerjadinToken`          | a live Perjadin feedback token                          | nothing                         | `perjadin_evaluation` only                                                                                                                                                    |
+| `CronCaller`             | Vercel Cron, holding `CRON_SECRET` (#562)               | the company Drive's bookkeeping | the same; nothing a person entered                                                                                                                                            |
 
 Every query takes one, and the money queries accept only `Person`. A single type carrying
 optional fields would turn "is this a Staff caller" into a runtime shape check — which is
@@ -2633,7 +2686,9 @@ across two tables, and nothing can require a row to exist. It is a query the Ses
 runs, not a constraint.
 
 **Anything about who submitted Participant Feedback.** No de-duplication, no rate limit, no
-proof the submitter attended. Holding the link is the only gate, and it is a weak one by design.
+proof the submitter attended. Holding the link is the only gate, and it is a weak one by design. A
+paper row (#582) records which Feedback Import brought it in and who imported that, but not who
+filled in the form: its name is still typed by the Participant and checked by nobody.
 The link never expires (ADR-0049), so a leaked one is removed by deleting its row by hand. See
 [ADR-0012](./adr/0012-participants-write-through-a-short-lived-session-token.md). Rate limiting
 belongs at the edge, not in a constraint.

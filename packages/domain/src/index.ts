@@ -57,6 +57,23 @@ export type PretestParticipantType = (typeof PRETEST_PARTICIPANT_TYPES)[number];
 export const ASSESSMENT_KINDS = ["pretest", "posttest"] as const;
 export type AssessmentKind = (typeof ASSESSMENT_KINDS)[number];
 
+/**
+ * **How long an offline Session lasts: 2h15m** (#582). A programme fact, recorded nowhere else:
+ * an offline Session stores no `ends_at`. A paper Participant Feedback row's `submitted_at` is its
+ * Session's end — `held_on` + `starts_at` + this, in the School's Time Zone — since a paper form is
+ * filled in as the Session closes (ADR-0065).
+ */
+export const OFFLINE_SESSION_DURATION_MINUTES = 135;
+
+/**
+ * **Where a Participant Feedback row came from** (#582, ADR-0065): `link`, typed by the Participant
+ * through the Session's feedback link, or `paper`, transcribed from a paper form and brought in by a
+ * Feedback Import. Values a column may hold, mirrored character for character by
+ * `participant_feedback_source_check` (see `packages/db/src/schema/evaluations.ts`).
+ */
+export const PARTICIPANT_FEEDBACK_SOURCES = ["link", "paper"] as const;
+export type ParticipantFeedbackSource = (typeof PARTICIPANT_FEEDBACK_SOURCES)[number];
+
 /** How a Session is delivered. Offline Sessions happen during a Perjadin; online ones have none. */
 export const SESSION_MODES = ["offline", "online"] as const;
 export type SessionMode = (typeof SESSION_MODES)[number];
@@ -690,6 +707,10 @@ export type SessionFootageContentType = keyof typeof SESSION_FOOTAGE_CONTENT_TYP
  * longer filed. So is `transaction_recorded` (ADR-0060, #541): nothing records a new line, but past entries
  * keep their label and the `/log` filter still finds them. And so are `document_uploaded` and
  * `document_deleted` (ADR-0061, #559): nothing uploads or deletes a Perjadin Document any more.
+ *
+ * `feedback_imported` and `feedback_import_deleted` (#582, ADR-0065) record a Feedback Import and
+ * its deletion. They are not about money or paperwork, but a Feedback Import is an act on one offline
+ * Session, so its entry hangs off that Session's Perjadin. Migration 0060 widened the CHECK for them.
  */
 export const ACTIVITY_LOG_ACTIONS = [
   "advance_set",
@@ -703,6 +724,8 @@ export const ACTIVITY_LOG_ACTIONS = [
   "footage_deleted",
   "evidence_deleted",
   "transaction_deleted",
+  "feedback_imported",
+  "feedback_import_deleted",
 ] as const;
 export type ActivityLogAction = (typeof ACTIVITY_LOG_ACTIONS)[number];
 
@@ -719,6 +742,8 @@ export const ACTIVITY_LOG_ACTION_LABELS: Record<ActivityLogAction, string> = {
   footage_deleted: "Foto/Video dihapus",
   evidence_deleted: "Bukti dihapus",
   transaction_deleted: "Transaksi dihapus",
+  feedback_imported: "Feedback kertas diimpor",
+  feedback_import_deleted: "Impor feedback dihapus",
 };
 
 /**

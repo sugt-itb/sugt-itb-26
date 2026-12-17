@@ -24,7 +24,8 @@ import { anyFilterOn } from "../feedback-params";
  * order the query hands them over — the tab's own sort — written by the shared `csvDocument`, so
  * the files open in Excel as the Laporan's does. A Rating is a number cell; **one
  * that was not given is an empty cell, never 0** — Hands-on RBL outside Siswa, Penginapan on a day
- * trip, Bantuan Pendamping from a Pendamping or before #481. Rata-rata is the row's average over
+ * trip, Bantuan Pendamping from a Pendamping or before #481, any Rating a paper form left blank
+ * (#582). Rata-rata is the row's average over
  * the Ratings present, rounded to one decimal as the card shows it. Tanggal is the day it was
  * filed, the card's "Diisi".
  */
@@ -63,11 +64,11 @@ export function participantFeedbackCsv(rows: readonly ParticipantFeedbackRow[]):
       sesiLabel({ ...row, mode: row.sessionMode }),
       PARTICIPANT_CLASS_LABELS[row.classKind],
       row.name,
-      row.materials,
+      rating(row.materials),
       text(row.materialsComment),
-      row.instructor,
+      rating(row.instructor),
       text(row.instructorComment),
-      row.relevance,
+      rating(row.relevance),
       text(row.relevanceComment),
       rating(row.handsOnRbl),
       text(row.handsOnRblComment),
