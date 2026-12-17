@@ -32,6 +32,13 @@ export type FeedbackImportHeader = (typeof FEEDBACK_IMPORT_HEADERS)[number];
 export const FEEDBACK_IMPORT_TEMPLATE_PATH = "/templat-impor-feedback.xlsx";
 
 /**
+ * **The largest file the import accepts: 1 MB.** A real file is about 30 KB for 130 rows. Checked in
+ * the browser before sending and again by each Server Action; it fits inside Next's default Server
+ * Action body limit, which is left as it is.
+ */
+export const MAX_FEEDBACK_IMPORT_BYTES = 1024 * 1024;
+
+/**
  * **The prompt for "Salin prompt AI"**. Rules 3 and 5 are deliberate: a missing name and an
  * ambiguous score must refuse the import so a person checks the scan, rather than silently become
  * an anonymous row or a blank Rating.

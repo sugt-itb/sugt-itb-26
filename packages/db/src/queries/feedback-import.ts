@@ -288,6 +288,31 @@ export async function deleteFeedbackImport(
 }
 
 /**
+ * **Has this exact file already been imported onto this Session?** Detail Sesi's preview asks before
+ * parsing (#584), so a re-upload is refused before anyone reads its rows. Advisory only: the import
+ * itself checks again under the Session's lock, and the unique index is the last word.
+ */
+export async function isFeedbackFileImported(
+  caller: Person,
+  sessionId: string,
+  fileSha256: string,
+): Promise<boolean> {
+  requireGrant(caller, "Perjadin Editor");
+
+  const [found] = await db
+    .select({ id: participantFeedbackImport.id })
+    .from(participantFeedbackImport)
+    .where(
+      and(
+        eq(participantFeedbackImport.sessionId, sessionId),
+        eq(participantFeedbackImport.fileSha256, fileSha256),
+      ),
+    )
+    .limit(1);
+  return found !== undefined;
+}
+
+/**
  * **A Session's Feedback Imports, newest first** — what Detail Sesi lists (#584). Perjadin Editor or
  * Administrator only: provenance is shown to no one else (ADR-0065).
  */
