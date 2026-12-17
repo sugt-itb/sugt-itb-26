@@ -1,3 +1,4 @@
+import { participantFeedbackCsv } from "-/app/(app)/feedback/ekspor/feedback-csv";
 import { GET as exportPeserta } from "-/app/(app)/feedback/ekspor/peserta/route";
 import { FeedbackView } from "-/components/feedback-view";
 import { requirePerson } from "-/lib/person";
@@ -28,6 +29,7 @@ import {
   resetDatabase,
   withGrant,
 } from "./support/fixtures";
+import { summary } from "./support/unified-dashboard";
 
 /**
  * **Paper provenance on `/feedback`** (#585, ADR-0065): a Perjadin Editor or an Administrator can
@@ -142,14 +144,16 @@ describe("who receives a row's source", () => {
     }
   });
 
-  it("is never the Unified Dashboard's figures, which count paper rows like any other", async () => {
+  it("is never the Unified Dashboard's, which counts paper rows like any other", async () => {
     const { editor } = await oneOfEach();
 
     const figures = await participantFeedbackFigures(editor, NO_PARTICIPANT_FEEDBACK_SCOPE);
-
     expect(figures).not.toHaveProperty("source");
-    expect(JSON.stringify(figures)).not.toMatch(/paper|link|Kertas/);
     expect(figures.responseCount).toBe(2);
+
+    // The payload as served to the Unified Dashboard: no source, and no breakdown by it.
+    const payload = JSON.stringify(await summary());
+    expect(payload).not.toMatch(/"source"|"paper"|"link"|Kertas|Tautan/);
   });
 });
 
@@ -175,18 +179,18 @@ describe("the Peserta CSV", () => {
     }
   });
 
-  it("is unchanged for everyone else: no Sumber column, the same bytes as before", async () => {
+  it("is unchanged for everyone else: the editor's file without its Sumber column", async () => {
     const { editor } = await oneOfEach();
-    const editorRows = await participantFeedbackExport(editor, READ);
+    const editorFile = parseCsv(await download(editor));
+    const sumber = editorFile[0]!.indexOf("Sumber");
+    const withoutSumber = editorFile.map((cells) => cells.filter((_, index) => index !== sumber));
 
     for (const caller of await others()) {
       const csv = await download(caller);
-      const [header] = parseCsv(csv);
-      expect(header).not.toContain("Sumber");
-      expect(header!.slice(3, 5)).toEqual(["Tipe Peserta", "Nama"]);
-      expect(parseCsv(csv).flat()).not.toContain("Kertas");
-      expect(parseCsv(csv).flat()).not.toContain("Tautan");
-      expect(parseCsv(csv)).toHaveLength(editorRows.length + 1);
+      expect(parseCsv(csv)).toEqual(withoutSumber);
+      // And byte for byte as the CSV was written before Sumber existed: no options, no `source`.
+      const rows = await participantFeedbackExport(caller, READ);
+      expect(csv).toBe(participantFeedbackCsv(rows));
     }
   });
 });

@@ -3,7 +3,7 @@ import { requirePerson } from "-/lib/person";
 import {
   participantFeedbackExport,
   participantFeedbackSchools,
-  seesFeedbackSource,
+  canSeeFeedbackSource,
 } from "@sugt/db/queries";
 
 import { parseParticipantExportParams } from "../../feedback-params";
@@ -28,9 +28,8 @@ export async function GET(request: Request) {
   ]);
   const fileName = participantFeedbackCsvFileName(view, schools, formatWibDate(new Date()));
 
-  // Sumber is a Perjadin Editor's or an Administrator's column only (#585), whose rows the query
-  // already gave `source`; anyone else's file is unchanged.
-  const csv = participantFeedbackCsv(rows, { withSource: seesFeedbackSource(person) });
+  // The same predicate the query used, so the column exists exactly when the rows carry `source`.
+  const csv = participantFeedbackCsv(rows, { withSource: canSeeFeedbackSource(person) });
 
   return new Response(csv, {
     headers: {

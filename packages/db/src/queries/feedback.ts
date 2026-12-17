@@ -28,7 +28,7 @@ import { province, school, subCluster } from "../schema/reference";
 import { perjadin } from "../schema/travel";
 import type { Person, UnifiedDashboardCaller } from "./caller";
 import { tripSchoolNames } from "./perjadin-naming";
-import { hasGrant } from "./staff-only";
+import { canSeeFeedbackSource } from "./staff-only";
 
 /**
  * **The Feedback screen's Peserta tab** — every Participant's submission, lowest-average-first by
@@ -369,14 +369,9 @@ type ReadParticipantFeedbackRow = Omit<ParticipantFeedbackRow, "sesi" | "source"
   source: ParticipantFeedbackSource;
 };
 
-/** May this caller tell a paper row from a link row? (#585, ADR-0065.) */
-export function seesFeedbackSource(caller: Person): boolean {
-  return hasGrant(caller, "Perjadin Editor");
-}
-
 /**
  * Each row as this caller may read it: with its Session's Sesi, read once for the Schools the rows
- * are at, and with `source` only for a caller who `seesFeedbackSource` — dropped from the row for
+ * are at, and with `source` only for a caller who `canSeeFeedbackSource` — dropped from the row for
  * anyone else, so the key is absent rather than empty.
  */
 async function shownTo(
@@ -384,7 +379,7 @@ async function shownTo(
   rows: ReadParticipantFeedbackRow[],
 ): Promise<ParticipantFeedbackRow[]> {
   const sesi = await sesiNumbers([...new Set(rows.map((row) => row.schoolId))]);
-  const withSource = seesFeedbackSource(caller);
+  const withSource = canSeeFeedbackSource(caller);
   return rows.map(({ source, ...row }) => ({
     ...row,
     sesi: sesi.get(row.sessionId) ?? null,
