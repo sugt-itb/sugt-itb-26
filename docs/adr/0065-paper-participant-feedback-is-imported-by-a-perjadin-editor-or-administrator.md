@@ -42,7 +42,9 @@ delivered offline Session and one Tipe Peserta (`Siswa` or `GTK-MS`).
 - **It departs from [ADR-0064](./0064-keuangan-displays-the-block-b-tab-of-finances-spreadsheet.md)'s
   "no `.xlsx` parser".** The input here _is_ an `.xlsx`, and asking for a CSV export instead moves the
   cost onto every upload: Excel in the Indonesian locale writes `;`-separated CSV. `read-excel-file`,
-  a maintained read-only parser, is added to `@sugt/internal` only (#583). `exceljs` (last release 2023) and `xlsx` on npm (2022) were rejected as stale.
+  a maintained read-only parser, is added to `@sugt/internal` only (#583), with its sibling
+  `write-excel-file` as a devDependency that builds the test fixtures. `read-excel-file` reads a
+  formula as its cached value, so the parser finds formulas itself in the sheet's XML. `exceljs` (last release 2023) and `xlsx` on npm (2022) were rejected as stale.
 
 ## Consequences
 

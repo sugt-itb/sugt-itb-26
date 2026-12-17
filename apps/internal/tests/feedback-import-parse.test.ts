@@ -152,6 +152,14 @@ describe("the headers", () => {
     ]);
   });
 
+  it("refuses a header that appears twice", async () => {
+    const errors = await errorsOf([
+      [...HEADERS, "skor-materi"],
+      [...SISWA, "6 & 7"],
+    ]);
+    expect(messages(errors)).toEqual(['Kolom "skor-materi" muncul lebih dari sekali di baris 1']);
+  });
+
   it("matches headers after trimming the space around them", async () => {
     const headers = HEADERS.map((header) => `  ${header} `);
     const result = await parseFeedbackImport(await xlsx([headers, SISWA]), "Siswa");
@@ -203,6 +211,22 @@ describe("the scores", () => {
     expect(messages(errors)).toEqual(["Baris 2: tidak ada skor yang diisi"]);
   });
 
+  it("says a row has no score beside its other errors", async () => {
+    const errors = await errorsOf([HEADERS, line({ nama: "-", saran: "Bagus" })]);
+    expect(messages(errors)).toEqual([
+      'Baris 2 · nama: "-" bukan nama',
+      "Baris 2: tidak ada skor yang diisi",
+    ]);
+  });
+
+  it("reports a filled RBL score under GTK-MS once, whatever it holds", async () => {
+    const errors = await errorsOf(
+      [HEADERS, line({ nama: "Guru Contoh", "skor-rbl": "-", "skor-materi": 9 })],
+      "GTK-MS",
+    );
+    expect(messages(errors)).toEqual(['Baris 2 · skor-rbl: "-" harus kosong untuk GTK-MS']);
+  });
+
   it("refuses Hands-on RBL under GTK-MS", async () => {
     const errors = await errorsOf(
       [HEADERS, line({ nama: "Guru Contoh", "skor-rbl": 8, "komentar-rbl": "Ok" })],
@@ -211,6 +235,7 @@ describe("the scores", () => {
     expect(messages(errors)).toEqual([
       'Baris 2 · skor-rbl: "8" harus kosong untuk GTK-MS',
       'Baris 2 · komentar-rbl: "Ok" harus kosong untuk GTK-MS',
+      "Baris 2: tidak ada skor yang diisi",
     ]);
   });
 
@@ -238,6 +263,29 @@ describe("the scores", () => {
       "Baris 4 · skor-narasumber: berisi rumus; tulis isiannya langsung",
       "Baris 4 · skor-relevansi: berisi rumus; tulis isiannya langsung",
     ]);
+  });
+});
+
+describe("formulas", () => {
+  const formula = { value: "=UPPER(L2)", type: "Formula" };
+
+  it("reports a formula in a name once, not also as a blank name", async () => {
+    const errors = await errorsOf([HEADERS, line({ nama: formula, "skor-materi": 9 })]);
+    expect(messages(errors)).toEqual(["Baris 2 · nama: berisi rumus; tulis isiannya langsung"]);
+  });
+
+  it("reads only the first sheet's formulas, and ignores one in a column outside the template", async () => {
+    const result = await parseFeedbackImport(
+      await xlsx(
+        [
+          [...HEADERS, "catatan"],
+          [...SISWA, formula],
+        ],
+        [{ sheet: "Lain", data: [["a"], [formula], [formula]] }],
+      ),
+      "Siswa",
+    );
+    expect(result.ok).toBe(true);
   });
 });
 

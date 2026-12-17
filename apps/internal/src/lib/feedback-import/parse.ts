@@ -45,6 +45,11 @@ const ASPECT_COLUMNS: Record<
   relevance: { score: "skor-relevansi", comment: "komentar-relevansi" },
 };
 const ASPECTS = Object.keys(ASPECT_COLUMNS) as ParticipantFeedbackAspect[];
+const SCORE_HEADERS = new Set<FeedbackImportHeader>(
+  ASPECTS.map((aspect) => ASPECT_COLUMNS[aspect].score),
+);
+/** The Student Class's pair, left empty on a GTK-MS file. */
+const RBL_HEADERS = new Set<FeedbackImportHeader>(Object.values(ASPECT_COLUMNS.hands_on_rbl));
 
 /** What a blank name gets written as instead. Compared after trimming, in any case. */
 const NAME_PLACEHOLDERS = new Set([
@@ -102,31 +107,23 @@ export async function parseFeedbackImport(
     return refused([fileError("Berkas tidak bisa dibaca sebagai .xlsx")]);
   }
 
-  // Row 1's headers, trimmed and matched exactly; the first of a repeated one wins.
-  const columnOf = new Map<string, number>();
+  // Row 1's headers, trimmed and matched exactly. A template header given twice is refused: which of
+  // the two columns holds the score would be a guess.
+  const columnsOf = new Map<string, number[]>();
   (sheet[0] ?? []).forEach((cell, index) => {
     const header = shown(cell);
-    if (!columnOf.has(header)) columnOf.set(header, index);
+    columnsOf.set(header, [...(columnsOf.get(header) ?? []), index]);
   });
-  const missing = FEEDBACK_IMPORT_HEADERS.filter((header) => !columnOf.has(header));
-  if (missing.length > 0) {
-    return refused(
-      missing.map((header) => ({
-        row: null,
-        header,
-        value: null,
-        message: `Kolom "${header}" tidak ada di baris 1`,
-      })),
-    );
-  }
-  const column = (header: FeedbackImportHeader) => columnOf.get(header)!;
+  const headerErrors = FEEDBACK_IMPORT_HEADERS.flatMap((header): FeedbackImportError[] => {
+    const found = columnsOf.get(header)?.length ?? 0;
+    if (found === 1) return [];
+    const problem = found === 0 ? "tidak ada" : "muncul lebih dari sekali";
+    return [{ row: null, header, value: null, message: `Kolom "${header}" ${problem} di baris 1` }];
+  });
+  if (headerErrors.length > 0) return refused(headerErrors);
+  const column = (header: FeedbackImportHeader) => columnsOf.get(header)![0]!;
 
-  // A formula in one of the template's columns, by row; an ignored column may hold what it likes.
-  const formulas = new Map<number, Set<number>>();
-  for (const { row, column: index } of formulaCells(bytes)) {
-    formulas.set(row, (formulas.get(row) ?? new Set()).add(index));
-  }
-
+  const formulas = formulaCells(bytes);
   const data = sheet
     .map((cells, index) => ({ cells, row: index + 1 }))
     .slice(1)
@@ -143,7 +140,7 @@ export async function parseFeedbackImport(
   const errors: FeedbackImportError[] = [];
   const rows: FeedbackImportRow[] = [];
   for (const { cells, row } of data) {
-    const cell = (header: FeedbackImportHeader): Cell => cells[column(header)] ?? null;
+    const errorsBefore = errors.length;
     const fault = (header: FeedbackImportHeader | null, value: string | null, problem: string) =>
       errors.push({
         row,
@@ -152,73 +149,67 @@ export async function parseFeedbackImport(
         message:
           header === null ? `Baris ${row}: ${problem}` : `Baris ${row} · ${header}: ${problem}`,
       });
-    const errorsBefore = errors.length;
 
-    const name = shown(cell("nama"));
-    if (name === "") fault("nama", "", "kosong; tulis nama di lembar");
-    else if (NAME_PLACEHOLDERS.has(name.toLowerCase())) fault("nama", name, `"${name}" bukan nama`);
+    // Each of the template's cells, in its order, read once: a formula, or an RBL cell filled under
+    // GTK-MS, is reported for what it is and nothing else.
+    const scores = new Map<FeedbackImportHeader, number | null>();
+    const texts = new Map<FeedbackImportHeader, string | null>();
+    let scoreUnreadable = false;
+    for (const header of FEEDBACK_IMPORT_HEADERS) {
+      const cell: Cell = cells[column(header)] ?? null;
+      const isScore = SCORE_HEADERS.has(header);
+      if (formulas.get(row)?.has(column(header))) {
+        fault(header, shown(cell), "berisi rumus; tulis isiannya langsung");
+        scoreUnreadable ||= isScore;
+      } else if (participantType === "GTK-MS" && RBL_HEADERS.has(header)) {
+        if (isScore ? !isEmpty(cell) : text(cell) !== null) {
+          fault(header, shown(cell), `"${shown(cell)}" harus kosong untuk GTK-MS`);
+        }
+      } else if (header === "nama") {
+        const name = shown(cell);
+        if (name === "") fault(header, "", "kosong; tulis nama di lembar");
+        else if (NAME_PLACEHOLDERS.has(name.toLowerCase())) {
+          fault(header, name, `"${name}" bukan nama`);
+        }
+        texts.set(header, name);
+      } else if (isScore) {
+        const value = score(cell);
+        if (value === undefined) {
+          scoreUnreadable = true;
+          fault(
+            header,
+            shown(cell),
+            cell instanceof Date
+              ? `tanggal "${shown(cell)}" bukan bilangan bulat 1–10 — Excel mengubah isian seperti 7/8 menjadi tanggal`
+              : `"${shown(cell)}" bukan bilangan bulat 1–10`,
+          );
+        }
+        scores.set(header, value ?? null);
+      } else {
+        texts.set(header, text(cell));
+      }
+    }
 
     const ratings = {} as FeedbackImportRow["ratings"];
     const comments = {} as FeedbackImportRow["comments"];
     for (const aspect of ASPECTS) {
-      const { score: scoreHeader, comment: commentHeader } = ASPECT_COLUMNS[aspect];
-      const hasFormula = (header: FeedbackImportHeader) => formulas.get(row)?.has(column(header));
-
-      if (hasFormula(scoreHeader)) {
-        fault(scoreHeader, shown(cell(scoreHeader)), "berisi rumus; tulis isiannya langsung");
-      } else {
-        const value = score(cell(scoreHeader));
-        const read = cell(scoreHeader);
-        if (value === undefined) {
-          fault(
-            scoreHeader,
-            shown(read),
-            read instanceof Date
-              ? `tanggal "${shown(read)}" bukan bilangan bulat 1–10 — Excel mengubah isian seperti 7/8 menjadi tanggal`
-              : `"${shown(read)}" bukan bilangan bulat 1–10`,
-          );
-        }
-        ratings[aspect] = value ?? null;
-      }
-      if (hasFormula(commentHeader)) {
-        fault(commentHeader, shown(cell(commentHeader)), "berisi rumus; tulis isiannya langsung");
-      }
-      comments[aspect] = text(cell(commentHeader));
+      ratings[aspect] = scores.get(ASPECT_COLUMNS[aspect].score) ?? null;
+      comments[aspect] = texts.get(ASPECT_COLUMNS[aspect].comment) ?? null;
     }
-    for (const header of ["nama", "pengetahuan", "saran"] as const) {
-      if (formulas.get(row)?.has(column(header))) {
-        fault(header, shown(cell(header)), "berisi rumus; tulis isiannya langsung");
-      }
-    }
-
-    if (participantType === "GTK-MS") {
-      if (!isEmpty(cell("skor-rbl"))) {
-        fault(
-          "skor-rbl",
-          shown(cell("skor-rbl")),
-          `"${shown(cell("skor-rbl"))}" harus kosong untuk GTK-MS`,
-        );
-      }
-      if (text(cell("komentar-rbl")) !== null) {
-        fault(
-          "komentar-rbl",
-          shown(cell("komentar-rbl")),
-          `"${shown(cell("komentar-rbl"))}" harus kosong untuk GTK-MS`,
-        );
-      }
-    }
-
-    // "No score at all" only when every score read cleanly as blank; a bad one is already reported.
-    if (errors.length === errorsBefore && ASPECTS.every((aspect) => ratings[aspect] === null)) {
+    // Every score read as blank. One that could not be read may hold a score, so it is not "none".
+    if (!scoreUnreadable && ASPECTS.every((aspect) => ratings[aspect] === null)) {
       fault(null, null, "tidak ada skor yang diisi");
     }
 
     if (errors.length === errorsBefore) {
       rows.push({
-        name,
+        name: texts.get("nama") ?? "",
         ratings,
         comments,
-        answers: { knowledgeGain: text(cell("pengetahuan")), suggestions: text(cell("saran")) },
+        answers: {
+          knowledgeGain: texts.get("pengetahuan") ?? null,
+          suggestions: texts.get("saran") ?? null,
+        },
       });
     }
   }

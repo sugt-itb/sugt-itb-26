@@ -7,23 +7,24 @@ import { inflateRawSync } from "node:zlib";
  * whenever its averages came out whole. The template takes typed values only, so this finds the
  * formulas itself.
  *
- * An `.xlsx` is a zip, read here with `node:zlib` rather than a second zip package: the central
- * directory names each part, and a part is stored (method 0) or deflated (method 8). The first
- * sheet is the first `<sheet>` in `xl/workbook.xml`, followed through its relationship. Zip64 is not
- * read; the caller caps the file at 1 MB.
+ * An `.xlsx` is a zip, read here with `node:zlib` rather than by declaring a zip package: the
+ * central directory names each part, and a part is stored (method 0) or deflated (method 8). The
+ * first sheet is the first `<sheet>` in `xl/workbook.xml`, followed through its relationship, the
+ * paths `read-excel-file` reads too. Zip64 is not read; the caller caps the file at 1 MB.
  *
- * Returns each formula cell as `{ row, column }`: `row` as Excel numbers it, `column` zero-based,
- * matching the arrays `readSheet` returns. Anything it cannot read gives no cells: a file
- * `read-excel-file` can read is a zip this reads too, and one it cannot is refused there.
+ * Returns the formula cells by row as Excel numbers it, each row's columns zero-based, matching the
+ * arrays `readSheet` returns. Checked against files from Excel, LibreOffice and `write-excel-file`:
+ * shared formulas, namespace prefixes and either quote around an attribute. A file it cannot read
+ * gives no cells rather than an error; `readSheet` is what refuses a file that is not an `.xlsx`.
  */
-export function formulaCells(bytes: Uint8Array): { row: number; column: number }[] {
+export function formulaCells(bytes: Uint8Array): Map<number, Set<number>> {
   try {
     const parts = zipParts(bytes);
     const sheet = firstSheetPath(parts);
     const xml = sheet ? parts.get(sheet)?.() : undefined;
-    return xml ? formulasIn(new TextDecoder().decode(xml)) : [];
+    return xml ? formulasIn(new TextDecoder().decode(xml)) : new Map();
   } catch {
-    return [];
+    return new Map();
   }
 }
 
@@ -65,8 +66,8 @@ function zipParts(bytes: Uint8Array): Map<string, () => Uint8Array> {
 /** The attributes of one XML start tag, by name, namespace prefix dropped. */
 function attributes(tag: string): Map<string, string> {
   const found = new Map<string, string>();
-  for (const [, name, value] of tag.matchAll(/([\w:]+)\s*=\s*"([^"]*)"/g)) {
-    found.set(name!.replace(/^.*:/, ""), value!);
+  for (const [, name, double, single] of tag.matchAll(/([\w:]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    found.set(name!.replace(/^.*:/, ""), double ?? single ?? "");
   }
   return found;
 }
@@ -92,8 +93,8 @@ function firstSheetPath(parts: Map<string, () => Uint8Array>): string | null {
 }
 
 /** Every `<c>` in the sheet whose content has an `<f>`, by its `r` reference. */
-function formulasIn(xml: string): { row: number; column: number }[] {
-  const cells: { row: number; column: number }[] = [];
+function formulasIn(xml: string): Map<number, Set<number>> {
+  const cells = new Map<number, Set<number>>();
   for (const [, tag, content] of xml.matchAll(
     /<((?:\w+:)?c\b[^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g,
   )) {
@@ -104,7 +105,8 @@ function formulasIn(xml: string): { row: number; column: number }[] {
       (sum, letter) => sum * 26 + letter.charCodeAt(0) - 64,
       0,
     );
-    cells.push({ row: Number(reference[2]), column: column - 1 });
+    const row = Number(reference[2]);
+    cells.set(row, (cells.get(row) ?? new Set()).add(column - 1));
   }
   return cells;
 }
