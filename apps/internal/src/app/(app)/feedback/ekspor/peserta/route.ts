@@ -1,6 +1,10 @@
 import { formatWibDate } from "-/lib/format-wib";
 import { requirePerson } from "-/lib/person";
-import { participantFeedbackExport, participantFeedbackSchools } from "@sugt/db/queries";
+import {
+  participantFeedbackExport,
+  participantFeedbackSchools,
+  seesFeedbackSource,
+} from "@sugt/db/queries";
 
 import { parseParticipantExportParams } from "../../feedback-params";
 import { participantFeedbackCsv, participantFeedbackCsvFileName } from "../feedback-csv";
@@ -24,7 +28,11 @@ export async function GET(request: Request) {
   ]);
   const fileName = participantFeedbackCsvFileName(view, schools, formatWibDate(new Date()));
 
-  return new Response(participantFeedbackCsv(rows), {
+  // Sumber is a Perjadin Editor's or an Administrator's column only (#585), whose rows the query
+  // already gave `source`; anyone else's file is unchanged.
+  const csv = participantFeedbackCsv(rows, { withSource: seesFeedbackSource(person) });
+
+  return new Response(csv, {
     headers: {
       // `charset=utf-8` is load-bearing: names and comments are free Indonesian text.
       "content-type": "text/csv; charset=utf-8",

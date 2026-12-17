@@ -105,6 +105,7 @@ export {
   NO_PERJADIN_FEEDBACK_SCOPE,
   participantFeedbackAverages,
   participantFeedbackFigures,
+  seesFeedbackSource,
   participantFeedbackExport,
   participantFeedbackPage,
   participantFeedbackSchools,

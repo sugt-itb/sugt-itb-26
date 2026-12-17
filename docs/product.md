@@ -954,6 +954,19 @@ pengetahuan"** and **"Saran dan masukan"**, clamped like the comments ("selengka
   loading the old number stays, dimmed, until the new first page lands. With nothing matching it
   reads `0 tanggapan` beside the empty-list text.
 
+**A Perjadin Editor or an Administrator can tell paper feedback from link feedback** (#585,
+ADR-0065). Paper rows are transcribed by AI and imported on Detail Sesi, which is weaker evidence
+than a Rating the Participant entered themselves, so the people who import them see where each row
+came from:
+
+- **A Kertas badge** on a Peserta card marks a paper row. A link row has no badge.
+- **Their Ekspor CSV has a `Sumber` column**, `Tautan` or `Kertas`, after Tipe Peserta.
+
+Nobody else is shown this, a Pimpinan included: the query withholds a row's source from them, their
+cards carry no badge, and their CSV is exactly as before. There is no Sumber filter and no separate
+count. The averages, Lihat Grafik, the `N tanggapan` count, the Unified Dashboard and the public
+aggregates count a paper row like any other and break nothing down by source.
+
 **Lihat Grafik** (#510) sits beside **Ekspor CSV** above the Peserta list, for anyone who can read
 the page, and is enabled even when the scope has no responses. The Perjadin tab has none. It opens
 a wide dialog of donut charts (#514, #516, #518), one donut per Aspect:
