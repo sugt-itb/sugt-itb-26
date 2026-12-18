@@ -4,6 +4,7 @@ import { csvDocument, type CsvCell } from "-/lib/csv";
 import {
   PARTICIPANT_ASPECT_LABELS,
   PARTICIPANT_CLASS_LABELS,
+  PARTICIPANT_FEEDBACK_SOURCE_LABELS,
   PARTICIPANT_WRITTEN_QUESTIONS,
 } from "-/lib/participant-feedback-copy";
 import { perjadinName, slugify } from "-/lib/perjadin-name";
@@ -24,7 +25,8 @@ import { anyFilterOn } from "../feedback-params";
  * order the query hands them over — the tab's own sort — written by the shared `csvDocument`, so
  * the files open in Excel as the Laporan's does. A Rating is a number cell; **one
  * that was not given is an empty cell, never 0** — Hands-on RBL outside Siswa, Penginapan on a day
- * trip, Bantuan Pendamping from a Pendamping or before #481. Rata-rata is the row's average over
+ * trip, Bantuan Pendamping from a Pendamping or before #481, any Rating a paper form left blank
+ * (#582). Rata-rata is the row's average over
  * the Ratings present, rounded to one decimal as the card shows it. Tanggal is the day it was
  * filed, the card's "Diisi".
  */
@@ -36,14 +38,25 @@ const text = (value: string | null): CsvCell => value ?? "";
 /** The row average to one decimal, as `AverageBadge` shows it. */
 const average = (value: number): CsvCell => Math.round(value * 10) / 10;
 
-export function participantFeedbackCsv(rows: readonly ParticipantFeedbackRow[]): string {
+/**
+ * The Peserta CSV. **Sumber** (Tautan or Kertas, #585) is a column only when `withSource` — a Perjadin
+ * Editor's or an Administrator's export, whose rows carry `source`; everyone else's file is the same
+ * bytes as before it existed.
+ */
+export function participantFeedbackCsv(
+  rows: readonly ParticipantFeedbackRow[],
+  { withSource = false }: { withSource?: boolean } = {},
+): string {
   const aspect = PARTICIPANT_ASPECT_LABELS;
+  const sumber = (row: ParticipantFeedbackRow): CsvCell[] =>
+    withSource ? [row.source ? PARTICIPANT_FEEDBACK_SOURCE_LABELS[row.source] : ""] : [];
   return csvDocument([
     [
       "Tanggal",
       "Sekolah",
       "Sesi",
       "Tipe Peserta",
+      ...(withSource ? ["Sumber"] : []),
       "Nama",
       aspect.materials,
       `Komentar ${aspect.materials}`,
@@ -62,12 +75,13 @@ export function participantFeedbackCsv(rows: readonly ParticipantFeedbackRow[]):
       row.schoolName,
       sesiLabel({ ...row, mode: row.sessionMode }),
       PARTICIPANT_CLASS_LABELS[row.classKind],
+      ...sumber(row),
       row.name,
-      row.materials,
+      rating(row.materials),
       text(row.materialsComment),
-      row.instructor,
+      rating(row.instructor),
       text(row.instructorComment),
-      row.relevance,
+      rating(row.relevance),
       text(row.relevanceComment),
       rating(row.handsOnRbl),
       text(row.handsOnRblComment),

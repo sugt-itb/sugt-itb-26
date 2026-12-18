@@ -243,6 +243,16 @@ export function canViewKeuangan(person: Person): boolean {
 }
 
 /**
+ * **May this Person tell paper Participant Feedback from link feedback?** (ADR-0065, #585) A
+ * Perjadin Editor or an Administrator: the people who import paper rows. The one predicate behind
+ * the `source` the Peserta reads return and the Sumber column of their CSV. Unlike the two above, a
+ * Pimpinan is not let in by Role: everyone else reads a paper row exactly as a link row.
+ */
+export function canSeeFeedbackSource(person: Person): boolean {
+  return hasGrant(person, "Perjadin Editor");
+}
+
+/**
  * The `/keuangan` read's choke point: `canViewKeuangan`, refusing with the same `NotGrantedError` a
  * Grant check throws, which `staffSurface()` turns into a 403. A Pimpinan passes by Role, so this is
  * not `requireGrant(person, "Keuangan")`.

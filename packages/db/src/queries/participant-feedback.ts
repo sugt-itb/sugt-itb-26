@@ -129,6 +129,15 @@ export type NewParticipantFeedback = {
   answers: ParticipantFeedbackAnswers;
 };
 
+/**
+ * A comment or written answer as stored: trimmed, and `null` when blank. A Participant owes no
+ * prose, so an empty box stores nothing rather than an empty string. Shared with the Feedback Import.
+ */
+export function blankToNull(value: string | null): string | null {
+  const text = value?.trim() ?? "";
+  return text === "" ? null : text;
+}
+
 export type SubmitParticipantFeedbackResult =
   | { outcome: "submitted" }
   /** The Participant typed no name. `name` is `not null`, and a blank one is not a name. */
@@ -166,18 +175,12 @@ export async function submitParticipantFeedback(
   );
   if (asked.length === 0 || !matches) return { outcome: "ratings-mismatch" };
 
-  // Trim each comment blank → null exactly as the single `comment` was — a Participant owes no
-  // prose, so an empty box stores nothing rather than an empty string.
-  const trimmed = (comment: string | null): string | null => {
-    const value = comment?.trim() ?? "";
-    return value === "" ? null : value;
-  };
   // A form loaded before #446 shipped sends no `answers` and no `hands_on_rbl`; a GTK or MS
   // submission from one still lands, with neither, rather than throwing on the missing field.
   const answers = input.answers ?? { knowledgeGain: null, suggestions: null };
   // A comment on an Aspect the Class is not asked is dropped, as the form drops it (#446).
   const comment = (aspect: ParticipantFeedbackAspect) =>
-    asked.includes(aspect) ? trimmed(input.comments[aspect]) : null;
+    asked.includes(aspect) ? blankToNull(input.comments[aspect]) : null;
   await db.insert(participantFeedback).values({
     sessionId: caller.sessionId,
     classKind: input.classKind,
@@ -190,8 +193,8 @@ export async function submitParticipantFeedback(
     materialsComment: comment("materials"),
     instructorComment: comment("instructor"),
     relevanceComment: comment("relevance"),
-    knowledgeGain: trimmed(answers.knowledgeGain),
-    suggestions: trimmed(answers.suggestions),
+    knowledgeGain: blankToNull(answers.knowledgeGain),
+    suggestions: blankToNull(answers.suggestions),
   });
 
   return { outcome: "submitted" };

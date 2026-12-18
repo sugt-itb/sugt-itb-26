@@ -492,6 +492,49 @@ built from the same pieces as the Perjadin list: Sekolah, Tanggal, Jam Mulai (WI
 follow their start time the same way. The header stays in view, a row opens its Session, and the
 search box above narrows it by School.
 
+#### Impor feedback kertas — paper Participant Feedback on an offline Session
+
+Some Participants fill in a paper form instead of the link. **An offline Session's `/sesi/[id]` has a
+section, Impor feedback kertas, that brings those forms in as Participant Feedback** (#584,
+ADR-0065). It is **rendered only for a Perjadin Editor or an Administrator**; everyone else, a
+Pimpinan included, sees nothing, not a disabled section. The Server Actions and the queries refuse
+anyone else again. Online Sessions have no section.
+
+At the top are two helpers. **Unduh templat** downloads the empty `templat-impor-feedback.xlsx`.
+**Salin prompt AI** copies the prompt that tells an AI how to transcribe the scanned forms into it,
+and says _Prompt disalin_. The prompt tells the AI to leave a double-ticked score exactly as
+written ("6 & 7") rather than pick one, so the import refuses that row and a person checks the scan.
+
+**Impor file** opens the dialog, and the flow is upload, preview, commit:
+
+1. **Tipe Peserta**, Siswa or GTK-MS. Required and with no default, because a wrong pick would
+   mislabel every row. A GTK-MS file must leave the RBL columns empty.
+2. **One `.xlsx`, at most 1 MB.** A real file is about 30 KB for 130 rows.
+3. **Periksa** reads the file on the server. It writes nothing. If the file has problems, every one
+   is listed, each with its Excel row, its column and the value as read ("Baris 5 · skor-materi:
+   "6 & 7" bukan bilangan bulat 1–10"), and there is no import button: fix the file outside the
+   app and choose it again. If it is clean, the dialog shows the rows as they will be stored —
+   name, the scores with "—" for a blank, the comments clamped — and **Impor N tanggapan**.
+4. **Impor N tanggapan sends the same file again**, and the server checks it again from scratch
+   before writing; nothing the preview showed is trusted. Then the dialog closes and says
+   _N tanggapan diimpor_.
+
+The file is **all or nothing**: there is no skipping a bad row and no editing a row in the app.
+The refusals, each its own sentence:
+
+- **the file is over 1 MB;**
+- **this exact file is already imported to this Session** — _File ini sudah pernah diimpor ke sesi
+  ini_ — checked at Periksa and again at import, whatever the file is named;
+- **the Session is not delivered.** While it is still arranged, Impor file is disabled with the
+  reason _Tandai sesi terlaksana dulu_. A cancelled Session offers no upload.
+
+**Below the buttons, the Session's imports**, newest first: the file's name, its Tipe Peserta,
+"N tanggapan", who imported it and when (WIB). **Hapus** asks _Hapus impor ini? N tanggapan dari
+file ini akan dihapus dari Feedback._ and removes the import and every row it brought in. **Deleting
+is the only correction**: delete, fix the file, import again — the same file is accepted once its
+import is gone. A cancelled Session still lists its imports and still allows deleting them. An
+import and a delete each show on `/feedback` straight away, and each is written to `/log`.
+
 ### Perjadin
 
 Created inside the tool, because the Group rule is enforced at creation: **one PIC, and
@@ -910,6 +953,19 @@ pengetahuan"** and **"Saran dan masukan"**, clamped like the comments ("selengka
   too, so it is plain muted text, not a card, and never reads as a score. While a change is
   loading the old number stays, dimmed, until the new first page lands. With nothing matching it
   reads `0 tanggapan` beside the empty-list text.
+
+**A Perjadin Editor or an Administrator can tell paper feedback from link feedback** (#585,
+ADR-0065). Paper rows are transcribed by AI and imported on Detail Sesi, which is weaker evidence
+than a Rating the Participant entered themselves, so the people who import them see where each row
+came from:
+
+- **A Kertas badge** on a Peserta card marks a paper row. A link row has no badge.
+- **Their Ekspor CSV has a `Sumber` column**, `Tautan` or `Kertas`, after Tipe Peserta.
+
+Nobody else is shown this, a Pimpinan included: the query withholds a row's source from them, their
+cards carry no badge, and their CSV is exactly as before. There is no Sumber filter and no separate
+count. The averages, Lihat Grafik, the `N tanggapan` count, the Unified Dashboard and the public
+aggregates count a paper row like any other and break nothing down by source.
 
 **Lihat Grafik** (#510) sits beside **Ekspor CSV** above the Peserta list, for anyone who can read
 the page, and is enabled even when the scope has no responses. The Perjadin tab has none. It opens
@@ -1397,7 +1453,7 @@ dapat menyelesaikannya lewat Periksa koneksi." A line with no receipt never show
 
 **Only an Administrator sees Log**, in the sidebar just above Pengaturan and at `/log`. Anyone else,
 Pimpinan included, gets the 403. It is the Activity Log: who did what to a Perjadin's money,
-receipts, documents and report, and when.
+receipts, documents and report, and to its Sessions' paper feedback, and when.
 
 A table, newest first, 50 rows a page:
 
@@ -1412,8 +1468,8 @@ A table, newest first, 50 rows a page:
 - **Perjadin** links to the trip by its name (`Kelompok 18 · 12–15 Okt 2026`), with its current PIC
   and, as a second line, the trip's Schools.
 - **Aksi** is one of Uang Perjalanan ditetapkan, Uang Perjalanan diubah, Catat transaksi, Unggah
-  bukti, Laporan dikirim, Dokumen diunggah, Dokumen dihapus, Foto/Video diunggah and Foto/Video
-  dihapus. Entries derived from data recorded
+  bukti, Laporan dikirim, Dokumen diunggah, Dokumen dihapus, Foto/Video diunggah, Foto/Video
+  dihapus, Feedback kertas diimpor and Impor feedback dihapus. Entries derived from data recorded
   before the Log existed read "(dari data lama)" after it. The two Uang Perjalanan actions are
   history only: nothing writes them since the Advance stopped being tracked (ADR-0051), and past
   entries still read as they did. Laporan dikirim is history only the same way: nothing writes it
@@ -1422,14 +1478,18 @@ A table, newest first, 50 rows a page:
   Dokumen dihapus are history only too, since nothing uploads or deletes a document (ADR-0061); the
   Dokumen filter still finds them.
 - **Rincian** says what changed. A transaction's row links to its folder in Drive, when it has one;
-  a document's or a Foto & Video file's row links to that file while it stands.
+  a document's or a Foto & Video file's row links to that file while it stands. A Feedback Import's
+  row reads `SMA Contoh 1 · Sesi 2 Luring · Siswa · 24 tanggapan · rekap.xlsx` — the School, the
+  Session's Sesi, the Tipe Peserta, how many responses and the file — and still reads so after the
+  import is deleted (#582). Its Perjadin is the Session's.
 
 **Above the table**, a search box, an Aksi filter and a Rentang tanggal:
 
 - the search matches, ignoring case, the email, the trip's Kelompok (its Sub-Cluster's name), its
   Schools, its PIC's name, and the Aksi and Rincian text;
-- Aksi is Semua, Uang Perjalanan, Catat transaksi, Unggah bukti, Dokumen, Foto & Video or Laporan
-  dikirim; Uang Perjalanan and Laporan dikirim now find history only;
+- Aksi is Semua, Uang Perjalanan, Catat transaksi, Unggah bukti, Dokumen, Foto & Video, Feedback
+  kertas or Laporan dikirim; Uang Perjalanan and Laporan dikirim now find history only, and Feedback
+  kertas finds both a Feedback Import and its deletion;
 - Rentang tanggal is two WIB dates, dari and sampai, both included.
 
 They combine, and **all of them are in the URL**, with the page number, so a view can be bookmarked.

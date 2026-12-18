@@ -1,10 +1,16 @@
-import type { ClassKind, PerjadinEvaluationRole } from "@sugt/domain";
+import type {
+  ClassKind,
+  ParticipantFeedbackSource,
+  PerjadinDocumentParticipantType,
+  PerjadinEvaluationRole,
+} from "@sugt/domain";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   check,
   foreignKey,
   index,
+  integer,
   pgTable,
   smallint,
   text,
@@ -214,6 +220,44 @@ export const sessionFeedbackToken = pgTable(
 );
 
 /**
+ * **A Feedback Import** (UI: _Impor Feedback Kertas_; #582, ADR-0065): one uploaded `.xlsx` of
+ * paper Participant Feedback, transcribed by AI, for one offline Session and one Tipe Peserta. Its
+ * rows are `participant_feedback` rows with `source = 'paper'` pointing back here, and deleting the
+ * batch deletes them (`on delete cascade`) — the only correction there is: delete, then import again.
+ *
+ * `file_sha256` is the hash of the file's bytes, unique per Session so the same file cannot land
+ * twice. Deleting the batch frees it. A GTK-MS batch's rows are stored as `GTK`: the paper form does
+ * not say which of the two Classes a Participant was in.
+ */
+export const participantFeedbackImport = pgTable(
+  "participant_feedback_import",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => session.id, { onDelete: "cascade" }),
+    // The Tipe Peserta `/feedback` filters by (`FeedbackParticipantType`). The CHECK mirrors
+    // `PERJADIN_DOCUMENT_PARTICIPANT_TYPES`, the Daftar Hadir Peserta's cohort, rather than a new list.
+    participantType: text("participant_type").$type<PerjadinDocumentParticipantType>().notNull(),
+    fileName: text("file_name").notNull(),
+    fileSha256: text("file_sha256").notNull(),
+    rowCount: integer("row_count").notNull(),
+    importedByPersonId: uuid("imported_by_person_id")
+      .notNull()
+      .references(() => person.id),
+    importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("participant_feedback_import_one_per_file").on(t.sessionId, t.fileSha256),
+    check(
+      "participant_feedback_import_participant_type_check",
+      sql`${t.participantType} in ('Siswa', 'GTK-MS')`,
+    ),
+    check("participant_feedback_import_row_count_check", sql`${t.rowCount} > 0`),
+  ],
+);
+
+/**
  * What a Participant says about the Class they sat in. Its own table, deliberately:
  * ADR-0001 rests on an internal record being written for colleagues, and putting a
  * student's submission beside it would mean a professor can no longer be sure who
@@ -240,6 +284,13 @@ export const sessionFeedbackToken = pgTable(
  *
  * `name` is typed by the Participant and referenced by nothing. No `person_id`, no
  * enrolment, no attendee list.
+ *
+ * **Two sources** (#582, ADR-0065). `source = 'link'` is a row the Participant typed through the
+ * Session's feedback link; `'paper'` is one transcribed from a paper form and brought in by a
+ * Feedback Import, whose batch `import_id` names. A paper row may miss a Rating — the Participant
+ * ticked nothing — so `materials`, `instructor` and `relevance` are nullable, and two CHECKs hold
+ * the difference: a link row Rates all three, and a paper row Rates at least one, Hands-on RBL
+ * included. `least()` and `avg()` skip a NULL, so the concerns index and every average still work.
  */
 export const participantFeedback = pgTable(
   "participant_feedback",
@@ -253,9 +304,11 @@ export const participantFeedback = pgTable(
 
     // The Student Class's alone, and nullable for that reason (see the table comment).
     handsOnRbl: smallint("hands_on_rbl"),
-    materials: rating("materials"),
-    instructor: rating("instructor"),
-    relevance: rating("relevance"),
+    // Nullable since #582 for a paper row only: `participant_feedback_link_rates_all_check` still
+    // requires all three on a link row.
+    materials: smallint("materials"),
+    instructor: smallint("instructor"),
+    relevance: smallint("relevance"),
 
     // One optional comment per Aspect, so a comment belongs to the Rating it explains and the
     // concerns list can show the prose for the Aspect that was actually Rated low — a single
@@ -271,9 +324,30 @@ export const participantFeedback = pgTable(
     knowledgeGain: text("knowledge_gain"),
     suggestions: text("suggestions"),
     submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+
+    // Provenance (#582, ADR-0065): stored for everyone, shown only to a Perjadin Editor or an
+    // Administrator. A paper row's batch; null on a link row, which no import brought in.
+    source: text("source").$type<ParticipantFeedbackSource>().notNull().default("link"),
+    importId: uuid("import_id").references(() => participantFeedbackImport.id, {
+      onDelete: "cascade",
+    }),
   },
   (t) => [
     check("participant_feedback_class_kind_check", sql`${t.classKind} in ('GTK', 'MS', 'Student')`),
+    check("participant_feedback_source_check", sql`${t.source} in ('link', 'paper')`),
+    check(
+      "participant_feedback_import_iff_paper_check",
+      sql`(${t.source} = 'link') = (${t.importId} is null)`,
+    ),
+    check(
+      "participant_feedback_link_rates_all_check",
+      sql`${t.source} = 'paper' or (${t.materials} is not null and ${t.instructor} is not null and ${t.relevance} is not null)`,
+    ),
+    check(
+      "participant_feedback_paper_rates_one_check",
+      sql`${t.source} = 'link' or coalesce(${t.handsOnRbl}, ${t.materials}, ${t.instructor}, ${t.relevance}) is not null`,
+    ),
+    index("participant_feedback_import_id_idx").on(t.importId),
     ...ratingBounds("participant_feedback", {
       hands_on_rbl: t.handsOnRbl,
       materials: t.materials,

@@ -1,4 +1,4 @@
-import type { ClassKind, ParticipantFeedbackAspect } from "@sugt/domain";
+import type { ClassKind, ParticipantFeedbackAspect, ParticipantFeedbackSource } from "@sugt/domain";
 
 /**
  * **Participant Feedback's words, in one place** (#446) — the form at `/f/[token]`, the Peserta tab
@@ -19,6 +19,15 @@ export const PARTICIPANT_ASPECT_LABELS: Record<ParticipantFeedbackAspect, string
   materials: "Materi",
   instructor: "Narasumber",
   relevance: "Relevansi",
+};
+
+/**
+ * Where a row came from (#585, ADR-0065): the Kertas badge on a Peserta card and the Sumber column of
+ * the Peserta CSV — shown only to a Perjadin Editor or an Administrator.
+ */
+export const PARTICIPANT_FEEDBACK_SOURCE_LABELS: Record<ParticipantFeedbackSource, string> = {
+  link: "Tautan",
+  paper: "Kertas",
 };
 
 /**

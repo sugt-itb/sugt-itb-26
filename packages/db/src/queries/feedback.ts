@@ -1,5 +1,7 @@
 import {
   type ClassKind,
+  type ParticipantFeedbackSource,
+  type PerjadinDocumentParticipantType,
   type PerjadinEvaluationRole,
   rankBySchool,
   type SessionMode,
@@ -26,6 +28,7 @@ import { province, school, subCluster } from "../schema/reference";
 import { perjadin } from "../schema/travel";
 import type { Person, UnifiedDashboardCaller } from "./caller";
 import { tripSchoolNames } from "./perjadin-naming";
+import { canSeeFeedbackSource } from "./staff-only";
 
 /**
  * **The Feedback screen's Peserta tab** — every Participant's submission, lowest-average-first by
@@ -111,11 +114,12 @@ export const NO_FEEDBACK_FILTERS: FeedbackFilters = {
 
 /**
  * **The Peserta tab's Tipe Peserta** (#487): the two-way split of the Daftar Hadir Peserta sheets.
- * `Siswa` is the Student Class; `GTK-MS` is the GTK and MS Classes together. A filter
- * value, not a stored one — a Participant still picks GTK, MS or Siswa — so it lives beside the query
- * rather than in `@sugt/domain`, whose sets are glossary terms or the values a column holds.
+ * `Siswa` is the Student Class; `GTK-MS` is the GTK and MS Classes together. A Participant still
+ * picks GTK, MS or Siswa, so on `participant_feedback` it is a filter over `class_kind`. It is
+ * stored only as a Feedback Import's `participant_type` (#582), whose CHECK mirrors the same
+ * domain list: `PERJADIN_DOCUMENT_PARTICIPANT_TYPES`, the cohort a Daftar Hadir Peserta is for.
  */
-export type FeedbackParticipantType = "Siswa" | "GTK-MS";
+export type FeedbackParticipantType = PerjadinDocumentParticipantType;
 
 /** Which stored Classes each Tipe Peserta keeps. */
 const PARTICIPANT_TYPE_CLASSES: Record<FeedbackParticipantType, ClassKind[]> = {
@@ -172,7 +176,7 @@ const sessionTimeZoneExpr = sql<TimeZone>`case when ${session.mode} = 'online' t
  * so a Session carries the number the `/monitoring` matrix and the planning note give it. A cancelled
  * Session has none.
  */
-async function sesiNumbers(schoolIds: string[]): Promise<Map<string, number>> {
+export async function sesiNumbers(schoolIds: string[]): Promise<Map<string, number>> {
   const numbers = new Map<string, number>();
   if (schoolIds.length === 0) return numbers;
   const live = await db
@@ -250,9 +254,10 @@ export type ParticipantFeedbackRow = {
   timeZone: TimeZone;
   /** The Student Class's alone (#446); null on GTK, MS and Siswa rows filed before it existed. */
   handsOnRbl: number | null;
-  materials: number;
-  instructor: number;
-  relevance: number;
+  /** Null only on a paper row whose Participant ticked nothing for it (#582, ADR-0065). */
+  materials: number | null;
+  instructor: number | null;
+  relevance: number | null;
   /** The mean of the Ratings present, computed in SQL as numeric and mapped to Number. */
   rowAverage: number;
   handsOnRblComment: string | null;
@@ -265,15 +270,23 @@ export type ParticipantFeedbackRow = {
   /** `submitted_at` as `YYYY-MM-DD`, rendered in SQL — the "Diisi" date the card shows. */
   submittedOn: string;
   submittedAt: Date;
+  /**
+   * **Link or paper** (#585, ADR-0065) — present only for a Perjadin Editor or an Administrator.
+   * For anyone else the key is absent, not merely empty: a Pimpinan or other Staff reads a paper row
+   * exactly as a link row, and the browser never receives what it must not show.
+   */
+  source?: ParticipantFeedbackSource;
 };
 
 /**
  * The raw, unrounded row average — the expression `reviewType` gates on and the row carries —
  * **over the Ratings present**, as `perjadinRowAverageExpr` is for a missing `lodging`. A row with
- * no Hands-on RBL Rating averages its three; one with it, all four. A missing Rating never counts
- * as 0.
+ * no Hands-on RBL Rating averages its three; one with it, all four; a paper row missing one more
+ * (#582) averages the rest. A missing Rating never counts as 0, and never makes the average NULL:
+ * every row has at least one Rating (`participant_feedback_paper_rates_one_check` and
+ * `participant_feedback_link_rates_all_check`), so the divisor is never zero.
  */
-const rowAverageExpr = sql<number>`(${participantFeedback.materials} + ${participantFeedback.instructor} + ${participantFeedback.relevance} + coalesce(${participantFeedback.handsOnRbl}, 0)) / (3.0 + (case when ${participantFeedback.handsOnRbl} is null then 0 else 1 end))`;
+const rowAverageExpr = sql<number>`(coalesce(${participantFeedback.handsOnRbl}, 0) + coalesce(${participantFeedback.materials}, 0) + coalesce(${participantFeedback.instructor}, 0) + coalesce(${participantFeedback.relevance}, 0))::numeric / num_nonnulls(${participantFeedback.handsOnRbl}, ${participantFeedback.materials}, ${participantFeedback.instructor}, ${participantFeedback.relevance})`;
 
 /**
  * Turn one filter into its predicate, or `null` when it is `all`. `le7` → `<= 7`, `gt7` → `> 7`,
@@ -316,7 +329,7 @@ function bound(value: FeedbackFilterValue, expr: SQLWrapper): SQL | null {
  * disagree. The sort cannot move it.
  */
 export async function participantFeedbackPage(
-  _caller: Person,
+  caller: Person,
   args: {
     filters: FeedbackFilters;
     scope: ParticipantFeedbackScope;
@@ -333,7 +346,7 @@ export async function participantFeedbackPage(
   // The (BATCH + 1)th row is the proof a next page exists, never a row to show. Drop it and advance
   // the cursor by one batch; short of a full-plus-one batch there is no next page.
   return {
-    rows: await withSesi(rows.slice(0, BATCH)),
+    rows: await shownTo(caller, rows.slice(0, BATCH)),
     nextCursor: rows.length > BATCH ? (cursor ?? 0) + BATCH : null,
     total,
   };
@@ -345,18 +358,33 @@ export async function participantFeedbackPage(
  * the screen cannot disagree — with no page. Open to anyone signed in, as the page.
  */
 export async function participantFeedbackExport(
-  _caller: Person,
+  caller: Person,
   args: { filters: FeedbackFilters; scope: ParticipantFeedbackScope; sort: FeedbackSort },
 ): Promise<ParticipantFeedbackRow[]> {
-  return withSesi((await participantFeedbackRows(args, null)).rows);
+  return shownTo(caller, (await participantFeedbackRows(args, null)).rows);
 }
 
-/** Each row with its Session's Sesi, read once for the Schools the rows are at. */
-async function withSesi(
-  rows: Omit<ParticipantFeedbackRow, "sesi">[],
+/** A row as read, before `shownTo`: no Sesi yet, and always its `source`. */
+type ReadParticipantFeedbackRow = Omit<ParticipantFeedbackRow, "sesi" | "source"> & {
+  source: ParticipantFeedbackSource;
+};
+
+/**
+ * Each row as this caller may read it: with its Session's Sesi, read once for the Schools the rows
+ * are at, and with `source` only for a caller who `canSeeFeedbackSource` — dropped from the row for
+ * anyone else, so the key is absent rather than empty.
+ */
+async function shownTo(
+  caller: Person,
+  rows: ReadParticipantFeedbackRow[],
 ): Promise<ParticipantFeedbackRow[]> {
   const sesi = await sesiNumbers([...new Set(rows.map((row) => row.schoolId))]);
-  return rows.map((row) => ({ ...row, sesi: sesi.get(row.sessionId) ?? null }));
+  const withSource = canSeeFeedbackSource(caller);
+  return rows.map(({ source, ...row }) => ({
+    ...row,
+    sesi: sesi.get(row.sessionId) ?? null,
+    ...(withSource ? { source } : {}),
+  }));
 }
 
 /**
@@ -367,7 +395,10 @@ async function withSesi(
 async function participantFeedbackRows(
   args: { filters: FeedbackFilters; scope: ParticipantFeedbackScope; sort: FeedbackSort },
   window: { limit: number; offset: number } | null,
-): Promise<{ rows: Omit<ParticipantFeedbackRow, "sesi">[]; total: number }> {
+): Promise<{
+  rows: ReadParticipantFeedbackRow[];
+  total: number;
+}> {
   const { filters, scope, sort } = args;
 
   // Each `all` filter yields `null` and is filtered out below; the active ones are conjoined by a
@@ -412,6 +443,8 @@ async function participantFeedbackRows(
       // mirroring how the Perjadin tab renders `createdOn`.
       submittedOn: sql<string>`to_char(${participantFeedback.submittedAt}, 'YYYY-MM-DD')`,
       submittedAt: participantFeedback.submittedAt,
+      // Read for every caller; `shownTo` keeps it only for one who may see it (#585).
+      source: participantFeedback.source,
       total: totalExpr,
     })
     .from(participantFeedback)
@@ -432,12 +465,16 @@ async function participantFeedbackRows(
   return rowsAndTotal(await (window ? query.limit(window.limit).offset(window.offset) : query));
 }
 
-/** The Peserta tab's four summary averages. Hands-on RBL's is `null` until any row has one. */
+/**
+ * The Peserta tab's four summary averages. Each is `null` while no response in scope Rated it:
+ * Hands-on RBL until any row has one, and any of the other three once a paper row leaves it blank
+ * across a whole scope (#582). An empty scope reads `0` for those three instead.
+ */
 export type ParticipantFeedbackAverages = {
   handsOnRbl: number | null;
-  instructor: number;
-  materials: number;
-  relevance: number;
+  instructor: number | null;
+  materials: number | null;
+  relevance: number | null;
 };
 
 /**
@@ -511,11 +548,14 @@ export async function participantFeedbackAverages(
   scope: ParticipantFeedbackScope,
 ): Promise<ParticipantFeedbackAverages> {
   const figures = await participantFeedbackFigures(caller, scope);
+  // Only an empty scope reads 0. A scope with responses but no Rating of an Aspect — every paper row
+  // in it left that box blank (#582) — has no average for it, shown as "—", never "0.0".
+  const orZero = (value: number | null) => (figures.responseCount === 0 ? (value ?? 0) : value);
   return {
     handsOnRbl: figures.handsOnRbl,
-    instructor: figures.instructor ?? 0,
-    materials: figures.materials ?? 0,
-    relevance: figures.relevance ?? 0,
+    instructor: orZero(figures.instructor),
+    materials: orZero(figures.materials),
+    relevance: orZero(figures.relevance),
   };
 }
 
