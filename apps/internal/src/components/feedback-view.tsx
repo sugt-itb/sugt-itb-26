@@ -15,6 +15,7 @@ import { SingleSelectCombobox } from "-/components/single-select-combobox";
 import {
   PARTICIPANT_ASPECT_LABELS,
   PARTICIPANT_CLASS_LABELS,
+  PARTICIPANT_FEEDBACK_SOURCE_LABELS,
   PARTICIPANT_WRITTEN_QUESTIONS,
 } from "-/lib/participant-feedback-copy";
 import { perjadinName, perjadinSchoolsLine } from "-/lib/perjadin-name";
@@ -962,6 +963,13 @@ function ParticipantCard({ row }: { row: ParticipantFeedbackRow }) {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-sm font-medium">{row.name}</span>
           <Badge variant="secondary">{PARTICIPANT_CLASS_LABELS[row.classKind]}</Badge>
+          {/*
+            A transcribed paper form (#585, ADR-0065). `source` reaches only a Perjadin Editor or an
+            Administrator, so for anyone else there is nothing to test here and no badge.
+          */}
+          {row.source === "paper" && (
+            <Badge variant="outline">{PARTICIPANT_FEEDBACK_SOURCE_LABELS.paper}</Badge>
+          )}
           <span className="text-muted-foreground">·</span>
           <span className="text-sm text-muted-foreground">{row.schoolName}</span>
           <span className="text-muted-foreground">·</span>
@@ -1103,7 +1111,8 @@ function PerjadinCard({ row }: { row: PerjadinFeedbackRow }) {
  *
  * **The score's rendering is the concern signal.** A score at or below 7 is a red `destructive`
  * pill; a score above 7 is a plain bold number with no pill, so the eye lands on the low ones. A
- * missing score — a Siswa's Hands-on RBL filed before it was asked (#446) — reads "—".
+ * missing score — a Siswa's Hands-on RBL filed before it was asked (#446), or a Rating a paper form
+ * left blank (#582) — reads "—".
  */
 function AspectRow({
   label,

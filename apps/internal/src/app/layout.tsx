@@ -1,4 +1,5 @@
 import { ThemeProvider } from "-/components/theme-provider";
+import { Toaster } from "@sugt/ui/components/toast";
 import { cn } from "@sugt/ui/lib/utils";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
@@ -49,6 +50,8 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col">
         <ThemeProvider>{children}</ThemeProvider>
+        {/* The one place toasts are drawn; any client component calls `toast.add` (#584). */}
+        <Toaster />
         <SpeedInsights />
       </body>
     </html>

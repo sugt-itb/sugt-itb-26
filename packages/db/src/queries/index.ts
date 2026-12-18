@@ -22,8 +22,9 @@
  *    **arranging delivery** is Staff-only by the surface list. One guard, two reasons — see
  *    `./staff-only.ts`. Some reads are gated after all, each by a Grant, and none for its money: the
  *    Dashboard (ADR-0037, by its page through `canViewDashboard`; ADR-0059), `/keuangan`'s source
- *    (ADR-0064, through `canViewKeuangan`), and the Administrator's roster and Activity Log (by their
- *    queries through `requireGrant`).
+ *    (ADR-0064, through `canViewKeuangan`), the Administrator's roster and Activity Log (by their
+ *    queries through `requireGrant`), and Participant Feedback's paper-or-link `source` (ADR-0065,
+ *    through `canSeeFeedbackSource`, which withholds the field rather than refusing the read).
  * 5. **A write function owns its own transaction.** Several writes are
  *    multi-statement: Rencanakan Perjadin writes `perjadin`, `group_member` and N
  *    `session` rows; a Group is replaced wholesale. The boundary belongs in the function
@@ -332,6 +333,17 @@ export {
   type PerjadinEvaluationRatings,
 } from "./perjadin-evaluation";
 export {
+  deleteFeedbackImport,
+  feedbackImportsForSession,
+  importParticipantFeedback,
+  isFeedbackFileImported,
+  type DeleteFeedbackImportResult,
+  type FeedbackImportRow,
+  type FeedbackImportSummary,
+  type ImportParticipantFeedbackResult,
+  type NewFeedbackImport,
+} from "./feedback-import";
+export {
   issueFeedbackToken,
   submitParticipantFeedback,
   type IssueFeedbackTokenResult,
@@ -458,6 +470,7 @@ export {
 } from "./keuangan-source";
 export {
   canViewDashboard,
+  canSeeFeedbackSource,
   canViewKeuangan,
   canWritePerjadin,
   hasGrant,

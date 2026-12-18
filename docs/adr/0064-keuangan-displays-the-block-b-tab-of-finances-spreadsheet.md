@@ -1,5 +1,9 @@
 # `/keuangan` displays the Block B tab of Finance's spreadsheet
 
+> **Note (2026-12-17).** The rejection of `.xlsx` parsers below holds for this view. The Feedback
+> Import departs from it, because its input is an `.xlsx`, and adds `read-excel-file` to
+> `@sugt/internal` ([ADR-0065](./0065-paper-participant-feedback-is-imported-by-a-perjadin-editor-or-administrator.md)).
+
 `/keuangan` comes back as a **read-only view of Finance's spreadsheet**, for Block B (_Pembelajaran
 Luring_) only ([#548](https://github.com/sugt-itb/sugt-itb-26/issues/548),
 [#549](https://github.com/sugt-itb/sugt-itb-26/issues/549),
