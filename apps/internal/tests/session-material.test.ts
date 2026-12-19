@@ -1,6 +1,8 @@
 import { db, schema } from "@sugt/db";
 import {
   arrangeOnlineSession,
+  arrangeOnlineSessionAt,
+  arrangeOnlineSessionForm,
   createSessionMaterial,
   isNotGrantedError,
   isNotStaffError,
@@ -322,6 +324,27 @@ describe("setting a Session's Materi", () => {
 
 describe("reading a Session's Materi", () => {
   beforeEach(resetDatabase);
+
+  it("carries the Materi list on every screen that offers the picker (#593)", async () => {
+    const editor = await daringEditor();
+    const school = await oneSchool();
+    await addSessionMaterial("zoologi Dasar");
+    await addSessionMaterial("Berpikir Kritis");
+    const online = await addSession({ schoolId: school.id, heldOn: "2026-01-15" });
+    const names = (list: { name: string }[]) => list.map((m) => m.name);
+
+    expect(names((await arrangeOnlineSessionForm(editor)).materials)).toEqual([
+      "Berpikir Kritis",
+      "zoologi Dasar",
+    ]);
+    expect(names((await arrangeOnlineSessionAt(editor, school.slug))!.materials)).toEqual([
+      "Berpikir Kritis",
+      "zoologi Dasar",
+    ]);
+    const detail = await onlineSessionDetail(pimpinan(), online.id);
+    if (detail.outcome !== "online") throw new Error("not online");
+    expect(names(detail.session.materials)).toEqual(["Berpikir Kritis", "zoologi Dasar"]);
+  });
 
   it("returns the current name on the detail and in the directory, and null when none", async () => {
     const editor = await daringEditor();

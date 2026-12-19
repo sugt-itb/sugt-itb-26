@@ -102,7 +102,10 @@ export default async function Page({ params }: PageProps<"/sekolah/[slug]">) {
       {arrange !== null && (
         <section className="border-t border-border">
           <h2 className="px-4 pt-5 font-heading text-sm font-medium sm:px-7">Catat Sesi daring</h2>
-          <ArrangeOnlineSessionForm school={arrange.school} />
+          <ArrangeOnlineSessionForm
+            school={arrange.school}
+            materials={arrange.materials}
+          />
         </section>
       )}
     </div>

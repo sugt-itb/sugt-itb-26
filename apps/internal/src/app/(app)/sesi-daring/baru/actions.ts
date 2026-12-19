@@ -31,18 +31,16 @@ import {
  * `router.refresh()` to bring the Session into the School's own list.
  */
 export async function arrangeOnlineSessionAction(
-  input: Omit<ArrangeOnlineSessionInput, "materialId"> & { materialId?: string | null },
+  input: ArrangeOnlineSessionInput,
 ): Promise<ArrangeOnlineSessionResult> {
   const person = await requirePerson();
 
-  // The form does not send a Materi yet (#593 adds the picker), so an absent one means none.
-  return staffSurface(() =>
-    arrangeOnlineSession(person, { ...input, materialId: input.materialId ?? null }),
-  );
+  return staffSurface(() => arrangeOnlineSession(person, input));
 }
 
 /**
- * **Add a Materi** to the shared list (#592), for the picker on the record form and the edit dialog.
+ * **Add a Materi** to the shared list (#592), for `MaterialCombobox` on the record form and the edit
+ * dialog (#593).
  * `createSessionMaterial` holds the Daring Editor check. The new Materi exists from this moment,
  * even if the form it was added from is then cancelled; an Administrator removes unused ones.
  */
