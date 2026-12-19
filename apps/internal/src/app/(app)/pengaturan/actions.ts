@@ -8,7 +8,14 @@ import { DRIVE_CALLBACK_PATH, driveAuthorizationUrl } from "-/lib/drive/google";
 import { fetchKeuanganSheet, keuanganSourceFromUrl } from "-/lib/keuangan-sheet";
 import { requirePerson } from "-/lib/person";
 import { staffSurface } from "-/lib/staff-surface";
-import { requireGrant, setKeuanganSource } from "@sugt/db/queries";
+import {
+  deleteSessionMaterial,
+  renameSessionMaterial,
+  requireGrant,
+  setKeuanganSource,
+  type DeleteSessionMaterialResult,
+  type RenameSessionMaterialResult,
+} from "@sugt/db/queries";
 import type { Route } from "next";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
@@ -94,4 +101,35 @@ export async function setKeuanganSourceAction(text: string): Promise<KeuanganSou
     kelompok: read.sheet.kelompok.length,
     totalRealisasi: read.sheet.totals.realisasi,
   };
+}
+
+/**
+ * **Ubah** on the Materi Sesi Daring section (#594): rename one Materi. `renameSessionMaterial` holds
+ * the Administrator check, since a page does not run before a Server Action. A refusal (blank, a
+ * clash, gone) comes back as a value the dialog renders.
+ */
+export async function renameSessionMaterialAction(
+  id: string,
+  name: string,
+): Promise<RenameSessionMaterialResult> {
+  const person = await requirePerson();
+
+  const result = await staffSurface(() => renameSessionMaterial(person, id, name));
+  if (result.outcome === "renamed") revalidatePath("/pengaturan");
+  return result;
+}
+
+/**
+ * **Hapus** on the Materi Sesi Daring section (#594): delete one unused Materi. A Materi in use is
+ * refused with its count; the button is already disabled then, so that answer means a Session took
+ * it after the page loaded. Either way the page is revalidated, so the list shows the current counts.
+ */
+export async function deleteSessionMaterialAction(
+  id: string,
+): Promise<DeleteSessionMaterialResult> {
+  const person = await requirePerson();
+
+  const result = await staffSurface(() => deleteSessionMaterial(person, id));
+  revalidatePath("/pengaturan");
+  return result;
 }

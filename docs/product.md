@@ -1333,9 +1333,11 @@ sheet's own total row. The address and who set it are shown there only. Preparin
 ### Pengaturan — the company Google Drive
 
 **Only an Administrator sees Pengaturan**, in the sidebar and at `/pengaturan`. Anyone else,
-Pimpinan included, gets the 403. It holds two cards: **Google Drive**, below, and under it
+Pimpinan included, gets the 403. It holds three cards: **Google Drive**, below; under it
 **Sumber data Keuangan**, the Block B tab `/keuangan` reads (#571; see
-[Keuangan](#keuangan--the-block-b-budget-from-finances-spreadsheet)).
+[Keuangan](#keuangan--the-block-b-budget-from-finances-spreadsheet)); and last
+**Materi Sesi Daring**, the online Sessions' Materi list (#594; see
+[Materi Sesi Daring](#materi-sesi-daring--renaming-and-deleting-materi)).
 
 The **Google Drive** card is the company Google Drive that holds transaction evidence, Dokumen and Foto & Video, and serves Unggah bukti and the Foto & Video
 folders — Dokumen no longer uploads (ADR-0061), but the documents already recorded stay there and
@@ -1465,6 +1467,25 @@ Foto & Video folder not made yet cannot be made.
 **On the acquittal**, a line whose receipts are recorded but not yet in place in Drive shows a small
 "belum tersinkron" mark. Its tooltip reads "Bukti belum tersinkron ke Google Drive — Administrator
 dapat menyelesaikannya lewat Periksa koneksi." A line with no receipt never shows it.
+
+### Materi Sesi Daring — renaming and deleting Materi
+
+Daring Editors add a **Materi** from the online Session forms, so the list collects typos and Materi
+nobody ended up using. **The Materi Sesi Daring card on `/pengaturan` is where an Administrator
+cleans it up** ([#594](https://github.com/sugt-itb/sugt-itb-26/issues/594)). A Daring Editor can add
+a Materi but not rename or delete one.
+
+- **One row per Materi**, in name order, with how many Sessions use it: _Dipakai 3 Sesi daring_, or
+  _Belum dipakai_. With no Materi at all, the card says so.
+- **Ubah** opens a small dialog with the name. A rename changes the name on every Session that uses
+  the Materi, past ones included: it is a correction, not a new version. The new name is trimmed and
+  cannot be empty. A name another Materi already has, in any case, is refused with a sentence naming
+  that Materi. There is no merge.
+- **Hapus** is disabled while any Session uses the Materi, and the row's usage line says why. An
+  unused Materi is deleted permanently behind a confirm dialog. If a Session takes it while the
+  dialog is open, the delete is refused with the new count.
+
+Nothing here is written to the Log.
 
 ### Log — Administrator only
 
