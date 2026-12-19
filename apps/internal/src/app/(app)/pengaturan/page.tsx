@@ -30,7 +30,7 @@ import { forbidden } from "next/navigation";
 import { connectDriveAction } from "./actions";
 import { KeuanganSourceForm } from "./keuangan-source-form";
 import { PeriksaKoneksi } from "./periksa-koneksi";
-import { SessionMaterialsSection } from "./session-materials-section";
+import { SessionMaterialsCard } from "./session-materials-section";
 
 export const metadata: Metadata = { title: "Pengaturan" };
 
@@ -80,7 +80,7 @@ export default async function Page({ searchParams }: PageProps<"/pengaturan">) {
           accountEmail={accountEmail}
         />
         <KeuanganCard source={keuanganSource} />
-        <SessionMaterialsSection materials={materials} />
+        <SessionMaterialsCard materials={materials} />
       </div>
     </div>
   );

@@ -48,12 +48,16 @@ function constraintOf(error: unknown): string | null {
   return wrapped.cause?.constraint_name ?? wrapped.constraint_name ?? null;
 }
 
-/** The Materi whose name matches, regardless of case, or `null`. */
-async function materialNamed(name: string): Promise<SessionMaterialOption | null> {
+/** The Materi whose name matches, regardless of case, other than `exceptId` if given; or `null`. */
+async function materialNamed(
+  name: string,
+  exceptId?: string,
+): Promise<SessionMaterialOption | null> {
+  const sameName = eq(sql`lower(${sessionMaterial.name})`, sql`lower(${name})`);
   const [row] = await db
     .select({ id: sessionMaterial.id, name: sessionMaterial.name })
     .from(sessionMaterial)
-    .where(eq(sql`lower(${sessionMaterial.name})`, sql`lower(${name})`));
+    .where(exceptId === undefined ? sameName : and(sameName, ne(sessionMaterial.id, exceptId)));
   return row ?? null;
 }
 
@@ -150,20 +154,6 @@ export type RenameSessionMaterialResult =
   /** No Materi has that id: a stale page, or another Administrator deleted it. */
   | { outcome: "not-found" };
 
-/** Another Materi than `exceptId` whose name matches, regardless of case. */
-async function otherMaterialNamed(name: string, exceptId: string) {
-  const [row] = await db
-    .select({ name: sessionMaterial.name })
-    .from(sessionMaterial)
-    .where(
-      and(
-        eq(sql`lower(${sessionMaterial.name})`, sql`lower(${name})`),
-        ne(sessionMaterial.id, exceptId),
-      ),
-    );
-  return row ?? null;
-}
-
 /**
  * Rename one Materi (#594). Administrator-only. Every Session that uses it, past ones included, shows
  * the new name at once, because a Session points at the Materi rather than copying its name.
@@ -183,7 +173,7 @@ export async function renameSessionMaterial(
   const trimmed = name.trim();
   if (trimmed === "") return { outcome: "blank" };
 
-  const clash = await otherMaterialNamed(trimmed, id);
+  const clash = await materialNamed(trimmed, id);
   if (clash) return { outcome: "duplicate", name: clash.name };
 
   try {
@@ -195,7 +185,7 @@ export async function renameSessionMaterial(
     return renamed ? { outcome: "renamed", name: renamed.name } : { outcome: "not-found" };
   } catch (error) {
     if (constraintOf(error) !== "session_material_name_lower_unique") throw error;
-    const winner = await otherMaterialNamed(trimmed, id);
+    const winner = await materialNamed(trimmed, id);
     if (!winner) throw error;
     return { outcome: "duplicate", name: winner.name };
   }

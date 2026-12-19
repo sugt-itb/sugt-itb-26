@@ -93,7 +93,7 @@ describe("the Materi Sesi Daring section", () => {
     expect(html).toContain("Materi Kosong");
     expect(html).toContain("Belum dipakai");
     expect(html).toContain("Materi Terpakai");
-    expect(html).toContain("Dipakai 1 Sesi daring");
+    expect(html).toContain("Dipakai 1 Sesi daring · tidak bisa dihapus");
     // Kosong sorts first, so the first Hapus is enabled and the second, on the used one, is not.
     const hapus = [...html.matchAll(/<button[^>]*>Hapus<\/button>/g)].map((m) => m[0]);
     expect(hapus).toHaveLength(2);
@@ -155,6 +155,13 @@ describe("what the section says", () => {
     );
     expect(deleteRefusal({ outcome: "in-use", sessionCount: 3 })).toBe(
       "Materi ini tidak bisa dihapus: Dipakai 3 Sesi daring.",
+    );
+    expect(renameRefusal({ outcome: "blank" })).toBe("Nama Materi tidak boleh kosong.");
+    expect(renameRefusal({ outcome: "not-found" })).toBe(
+      "Materi ini sudah dihapus. Muat ulang halaman.",
+    );
+    expect(deleteRefusal({ outcome: "not-found" })).toBe(
+      "Materi ini sudah dihapus. Muat ulang halaman.",
     );
   });
 });

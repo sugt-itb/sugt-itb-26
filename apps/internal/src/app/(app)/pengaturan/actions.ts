@@ -115,7 +115,9 @@ export async function renameSessionMaterialAction(
   const person = await requirePerson();
 
   const result = await staffSurface(() => renameSessionMaterial(person, id, name));
-  if (result.outcome === "renamed") revalidatePath("/pengaturan");
+  // A rename, or a Materi found gone, changes what the list should show; a blank or clashing name
+  // changed nothing.
+  if (result.outcome === "renamed" || result.outcome === "not-found") revalidatePath("/pengaturan");
   return result;
 }
 

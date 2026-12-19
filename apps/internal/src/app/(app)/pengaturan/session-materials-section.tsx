@@ -35,6 +35,9 @@ export function usageLabel(sessionCount: number): string {
   return sessionCount === 0 ? "Belum dipakai" : `Dipakai ${sessionCount} Sesi daring`;
 }
 
+/** What a refused rename or delete says when another Administrator deleted the Materi first. */
+const GONE = "Materi ini sudah dihapus. Muat ulang halaman.";
+
 /** What a refused rename says, beside the field. */
 export function renameRefusal(
   result: Exclude<RenameSessionMaterialResult, { outcome: "renamed" }>,
@@ -45,7 +48,7 @@ export function renameRefusal(
     case "duplicate":
       return `Sudah ada Materi bernama "${result.name}". Pilih nama lain.`;
     case "not-found":
-      return "Materi ini sudah dihapus. Muat ulang halaman.";
+      return GONE;
   }
 }
 
@@ -55,7 +58,7 @@ export function deleteRefusal(
 ): string {
   return result.outcome === "in-use"
     ? `Materi ini tidak bisa dihapus: ${usageLabel(result.sessionCount)}.`
-    : "Materi ini sudah dihapus. Muat ulang halaman.";
+    : GONE;
 }
 
 /**
@@ -67,7 +70,7 @@ export function deleteRefusal(
  * the reason while any Session uses it; the restrict FK refuses it regardless. The page is
  * Administrator-only, and both Server Actions check again.
  */
-export function SessionMaterialsSection({ materials }: { materials: SessionMaterialUsage[] }) {
+export function SessionMaterialsCard({ materials }: { materials: SessionMaterialUsage[] }) {
   return (
     <Card>
       <CardHeader>
@@ -93,6 +96,8 @@ export function SessionMaterialsSection({ materials }: { materials: SessionMater
                   <span className="font-medium break-words">{material.name}</span>
                   <span className="text-xs text-muted-foreground">
                     {usageLabel(material.sessionCount)}
+                    {/* Why Hapus is disabled, said in the row rather than only in a tooltip. */}
+                    {material.sessionCount > 0 && " · tidak bisa dihapus"}
                   </span>
                 </div>
                 <div className="flex gap-2">
@@ -220,13 +225,12 @@ function DeleteDialog({ material }: { material: SessionMaterialUsage }) {
       }}
     >
       <DialogTrigger
+        // The trigger passes `disabled` on to the Button it renders.
         disabled={inUse}
-        title={inUse ? `Tidak bisa dihapus: ${usageLabel(material.sessionCount)}` : undefined}
         render={
           <Button
             variant="outline"
             size="sm"
-            disabled={inUse}
           >
             Hapus
           </Button>
