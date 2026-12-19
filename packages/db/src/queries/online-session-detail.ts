@@ -6,7 +6,11 @@ import { session, sessionMaterial } from "../schema/delivery";
 import { province, school } from "../schema/reference";
 import type { SchoolOption } from "./arrange-online-session";
 import type { Person } from "./caller";
-import { isUnknownMaterialError } from "./session-materials";
+import {
+  isUnknownMaterialError,
+  sessionMaterials,
+  type SessionMaterialOption,
+} from "./session-materials";
 import { requireGrant, requireStaff } from "./staff-only";
 
 /**
@@ -60,6 +64,11 @@ export type OnlineSessionDetail = {
   materialName: string | null;
   /** Every School, for the School picker — the record form's set, since a Session may move School. */
   schools: SchoolOption[];
+  /**
+   * Every Materi, for the edit dialog's Materi picker (#593). Open like `schools`: a Materi name is
+   * delivery data, and the page shows the picker only to a Daring Editor.
+   */
+  materials: SessionMaterialOption[];
 };
 
 /**
@@ -77,10 +86,10 @@ export type OnlineSessionLookup =
 /**
  * One online Session and everything the screen renders, or a marker the page routes on.
  *
- * The School picker rides on this open payload — `schools` carries no money, exactly as
- * `perjadinDetail` returns its `eligibleSchools` — so a professor's read fetches it too and the page
- * simply does not render the edit affordances. `Promise.all` keeps the two reads concurrent; the
- * branch on the session row happens after, discarding the schools for a stale or offline id.
+ * The School and Materi pickers ride on this open payload — neither carries money, exactly as
+ * `perjadinDetail` returns its `eligibleSchools` — so a professor's read fetches them too and the page
+ * simply does not render the edit affordances. `Promise.all` keeps the three reads concurrent; the
+ * branch on the session row happens after, discarding the lists for a stale or offline id.
  *
  * **No PIC and no Stream (#284):** an online Session tracks neither, so the read joins no `person`
  * for a PIC and fetches no Staff roster, and there is no null-PIC/null-Stream invariant to assert.
@@ -91,10 +100,10 @@ export type OnlineSessionLookup =
  * since a `SchoolOption` carries the picker's own zone.
  */
 export async function onlineSessionDetail(
-  _caller: Person,
+  caller: Person,
   id: string,
 ): Promise<OnlineSessionLookup> {
-  const [rows, schools] = await Promise.all([
+  const [rows, schools, materials] = await Promise.all([
     db
       .select({
         mode: session.mode,
@@ -126,6 +135,7 @@ export async function onlineSessionDetail(
       .from(school)
       .innerJoin(province, eq(province.code, school.provinceCode))
       .orderBy(asc(school.name)),
+    sessionMaterials(caller),
   ]);
 
   const [first] = rows;
@@ -153,6 +163,7 @@ export async function onlineSessionDetail(
       materialId: first.materialId,
       materialName: first.materialName,
       schools,
+      materials,
     },
   };
 }

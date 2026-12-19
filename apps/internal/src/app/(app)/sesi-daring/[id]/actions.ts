@@ -33,17 +33,14 @@ import { revalidatePath } from "next/cache";
  * deleted rather than corrected name by name.
  */
 
-/** Edit the Session's fields — School, date, start and end time, and both cohort-named Pengajar (#318) — in one write. */
+/** Edit the Session's fields — School, date, start and end time, both cohort-named Pengajar (#318) and the Materi (#593) — in one write. */
 export async function updateOnlineSessionAction(
   sessionId: string,
-  input: Omit<OnlineSessionInput, "materialId"> & { materialId?: string | null },
+  input: OnlineSessionInput,
 ): Promise<UpdateOnlineSessionResult> {
   const person = await requirePerson();
 
-  // The dialog does not send a Materi yet (#593 adds the picker), so an absent one means none.
-  const result = await staffSurface(() =>
-    updateOnlineSession(person, sessionId, { ...input, materialId: input.materialId ?? null }),
-  );
+  const result = await staffSurface(() => updateOnlineSession(person, sessionId, input));
   if (result.outcome === "updated") revalidatePath(`/sesi-daring/${sessionId}`);
   return result;
 }

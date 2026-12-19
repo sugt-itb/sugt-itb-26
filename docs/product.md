@@ -480,15 +480,31 @@ GTK-MS, so the form asks for exactly those two names, both required — not a va
 There is no separate "mark delivered" step and no who-taught prompt: the Session is recorded
 delivered with its two Narasumber in one act.
 
+**It may say what was taught: its Materi** ([#593](https://github.com/sugt-itb/sugt-itb-26/issues/593)).
+The **Session Material**, shown as _Materi_, is optional and picked from one list shared by every
+School. The record form and the Ubah Sesi dialog have the same searchable dropdown:
+
+- With nothing picked it reads **Tanpa materi**, and the clear button returns it there.
+- It lists every Materi by name. Typing narrows the list.
+- When the typed text matches no Materi (ignoring case and surrounding spaces), the last item is
+  **Tambah materi "…"**. Picking it adds that Materi and selects it straight away. If it turns out to
+  exist already, in another case or because a colleague added it first, the existing one is selected
+  and no second one is made.
+- A Materi added this way stays in the list even if the form is then cancelled. An Administrator
+  removes unused ones on `/pengaturan`.
+
+Only a Daring Editor or an Administrator sees the dropdown. Everyone signed in, a Pimpinan included,
+sees the **Materi** row on the detail page, with "—" when none is set.
+
 **Correcting an online Session is an edit; removing one is a delete.** Its fields — School, date,
-times and the two Narasumber — are editable from its detail page, and a Session recorded in error is
+times, the two Narasumber and the Materi — are editable from its detail page, and a Session recorded in error is
 **hard-deleted** behind a confirm dialog rather than cancelled. (Cancellation, with a required
 reason, remains for offline Sessions, and only while one is still arranged — a Session that was
 delivered and then went wrong is a correction, not a cancellation.)
 
 **The Sesi daring list is a table** ([#344](https://github.com/sugt-itb/sugt-itb-26/issues/344)),
 built from the same pieces as the Perjadin list: Sekolah, Tanggal, Jam Mulai (WIB), Jam Selesai
-(WIB) — "—" when none was recorded — and Status. Only Tanggal sorts, newest first; same-day Sessions
+(WIB) — "—" when none was recorded — Materi ("—" when none is set) and Status. Only Tanggal sorts, newest first; same-day Sessions
 follow their start time the same way. The header stays in view, a row opens its Session, and the
 search box above narrows it by School.
 

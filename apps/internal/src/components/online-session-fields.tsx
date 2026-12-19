@@ -1,6 +1,7 @@
 "use client";
 
 import { updateOnlineSessionAction } from "-/app/(app)/sesi-daring/[id]/actions";
+import { MaterialCombobox } from "-/components/material-combobox";
 import { SchoolCombobox } from "-/components/single-select-combobox";
 import type { OnlineSessionDetail } from "@sugt/db/queries";
 import { formatSessionStartTimeWithWib } from "@sugt/domain";
@@ -23,7 +24,7 @@ import { useId, useState, useTransition } from "react";
 
 /**
  * An online Session's fields — School, the two cohort-named Pengajar, Tanggal, Jam Mulai, Jam Selesai
- * — shown, and for a Daring Editor editable through one "Ubah Sesi" dialog (#152, #318). The online counterpart
+ * and the Materi (#593) — shown, and for a Daring Editor editable through one "Ubah Sesi" dialog (#152, #318). The online counterpart
  * of the offline detail's per-Session edit (`perjadin-sessions.tsx`): the same fields the record form
  * set, corrected after the fact. **No PIC, no Aliran/Stream and no Peserta (#284, #318):** a
  * third-party LMS runs online delivery, and both cohorts are always taught.
@@ -70,6 +71,7 @@ function OnlineSessionFields({
         </Row>
         <Row label="Narasumber Siswa">{session.pengajarSiswaName}</Row>
         <Row label="Narasumber GTK-MS">{session.pengajarGtkMsName}</Row>
+        <Row label="Materi">{session.materialName ?? "—"}</Row>
       </dl>
     </div>
   );
@@ -99,6 +101,8 @@ function EditDialog({ session }: { session: OnlineSessionDetail }) {
   const [endsAt, setEndsAt] = useState(session.endsAt?.slice(0, 5) ?? "");
   const [pengajarSiswaName, setPengajarSiswaName] = useState(session.pengajarSiswaName);
   const [pengajarGtkMsName, setPengajarGtkMsName] = useState(session.pengajarGtkMsName);
+  // Seeded from the Session's Materi; clearing it sends `null`, which removes it (#593).
+  const [materialId, setMaterialId] = useState(session.materialId);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const idPrefix = useId();
@@ -129,6 +133,7 @@ function EditDialog({ session }: { session: OnlineSessionDetail }) {
         endsAt,
         pengajarSiswaName,
         pengajarGtkMsName,
+        materialId,
       });
       if (result.outcome === "updated") {
         setOpen(false);
@@ -141,7 +146,9 @@ function EditDialog({ session }: { session: OnlineSessionDetail }) {
             ? "Jam selesai harus setelah jam mulai."
             : result.outcome === "cancelled"
               ? "Sesi ini sudah dibatalkan dan tidak bisa diubah. Muat ulang halaman."
-              : "Sesi belum tersimpan. Periksa isian, lalu simpan lagi.",
+              : result.outcome === "unknown-material"
+                ? "Materi itu sudah dihapus. Pilih Materi lain, lalu simpan lagi."
+                : "Sesi belum tersimpan. Periksa isian, lalu simpan lagi.",
       );
     });
   }
@@ -165,7 +172,7 @@ function EditDialog({ session }: { session: OnlineSessionDetail }) {
         <DialogHeader>
           <DialogTitle>Ubah Sesi daring</DialogTitle>
           <DialogDescription>
-            Sekolah, tanggal, jam mulai dan jam selesai, dan kedua Narasumber.
+            Sekolah, tanggal, jam mulai dan jam selesai, kedua Narasumber, dan Materi.
           </DialogDescription>
         </DialogHeader>
 
@@ -258,6 +265,19 @@ function EditDialog({ session }: { session: OnlineSessionDetail }) {
                   }}
                 />
               </div>
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${idPrefix}-material`}>Materi</Label>
+              <MaterialCombobox
+                id={`${idPrefix}-material`}
+                materials={session.materials}
+                value={materialId}
+                onValueChange={(next) => {
+                  setMaterialId(next);
+                  setRefusal(null);
+                }}
+              />
             </div>
           </div>
         </DialogBody>
