@@ -56,7 +56,7 @@ export type OnlineSessionDetail = {
   cancelledReason: string | null;
   /** The Session's Materi (#592), or `null` when none is set. */
   materialId: string | null;
-  /** That Materi's current name, so a rename shows here at once; `null` with `materialId`. */
+  /** That Materi's current name, so a rename shows here at once. `null` exactly when `materialId` is. */
   materialName: string | null;
   /** Every School, for the School picker — the record form's set, since a Session may move School. */
   schools: SchoolOption[];

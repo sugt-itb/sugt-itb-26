@@ -107,6 +107,11 @@ export const session = pgTable(
     pengajarSiswaName: text("pengajar_siswa_name"),
     pengajarGtkMsName: text("pengajar_gtk_ms_name"),
 
+    // The online Session's **Session Material** (#592): what it taught, or null when nobody has set
+    // one. Every Session recorded before the column existed starts null; there is nothing to
+    // backfill. The foreign key is declared below with `on delete restrict`.
+    materialId: uuid("material_id"),
+
     // **No PIC columns any more (#284).** An online Session used to carry its own
     // `online_pic_person_id`/`online_pic_role` because it had no Perjadin to take one from — but a
     // third-party LMS provider now runs online delivery (the Zoom host is in WIB), so SUGT no longer
@@ -114,10 +119,6 @@ export const session = pgTable(
     // still take their PIC from their Perjadin (`perjadin.pic_person_id`), never from a column here.
     // The Session's own folder under its Perjadin's `Foto & Video/` folder (ADR-0046), claimed by
     // compare-and-set the first time its footage is reconciled. Only an offline Session ever has one.
-    // The online Session's **Session Material** (#592): what it taught, or null when nobody has set
-    // one. Every Session recorded before the column existed starts null; there is nothing to
-    // backfill. The foreign key is declared below with `on delete restrict`.
-    materialId: uuid("material_id"),
     driveFootageFolderId: text("drive_footage_folder_id"),
     // The Session's folder in its Perjadin's upload folder (#561, ADR-0063): what Foto & Video opens.
     // Named as the archive folder above, claimed the same way. Only an offline Session has one.
@@ -158,6 +159,16 @@ export const session = pgTable(
       "session_ends_after_starts_check",
       sql`${t.endsAt} is null or ${t.endsAt} > ${t.startsAt}`,
     ),
+    // A Materi that any Session uses cannot be deleted (#592). `restrict` makes the database refuse
+    // it, so a deleted name can never leave a Session pointing at nothing, whichever path deletes.
+    foreignKey({
+      name: "session_material_fk",
+      columns: [t.materialId],
+      foreignColumns: [sessionMaterial.id],
+    }).onDelete("restrict"),
+    // Only an online Session carries a Materi (#592); an offline Session never does. Written as an
+    // implication, so every existing row, online or offline, passes with its null.
+    check("session_material_online_only", sql`${t.mode} = 'online' or ${t.materialId} is null`),
     // **One live offline Session per School per moment, across every Perjadin (#408, ADR-0043;
     // #342, ADR-0038).** A School's participants are still too many for one room, so a period still
     // splits into parallel rooms — but those rooms are recorded as **one** Session whose Teaching
@@ -189,16 +200,6 @@ export const session = pgTable(
     // `perjadin_id` for a trip's offline Sessions (`perjadin-detail.ts`), `school_id` for a School's
     // Sessions (`school-detail.ts`, `monitoring.ts`). Neither column is otherwise served — the
     // primary key leads with `id` (#270).
-    // A Materi that any Session uses cannot be deleted (#592). `restrict` makes the database refuse
-    // it, so a deleted name can never leave a Session pointing at nothing, whichever path deletes.
-    foreignKey({
-      name: "session_material_fk",
-      columns: [t.materialId],
-      foreignColumns: [sessionMaterial.id],
-    }).onDelete("restrict"),
-    // Only an online Session carries a Materi (#592); an offline Session never does. Written as an
-    // implication, so every existing row, online or offline, passes with its null.
-    check("session_material_online_only", sql`${t.mode} = 'online' or ${t.materialId} is null`),
     index("session_perjadin_id_idx").on(t.perjadinId),
     index("session_school_id_idx").on(t.schoolId),
     // The restrict check above looks up `material_id` on every Materi delete, and Postgres does not

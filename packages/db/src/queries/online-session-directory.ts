@@ -38,7 +38,7 @@ export type DirectoryOnlineSession = {
   status: SessionStatus;
   /** The Session's Materi (#592), or `null` when none is set. */
   materialId: string | null;
-  /** That Materi's current name, or `null` with `materialId`. */
+  /** That Materi's current name. `null` exactly when `materialId` is. */
   materialName: string | null;
 };
 

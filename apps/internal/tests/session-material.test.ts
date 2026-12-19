@@ -11,7 +11,7 @@ import {
   type Person,
 } from "@sugt/db/queries";
 import type { Role } from "@sugt/domain";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -83,6 +83,18 @@ async function materialIdOf(sessionId: string) {
     .from(schema.session)
     .where(eq(schema.session.id, sessionId));
   return row!.materialId;
+}
+
+/** Waits until some backend is blocked on a lock: the racing insert, waiting on the held one. */
+async function waitForALockWait() {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const rows = await db.execute<{ waiting: number }>(
+      sql`select count(*)::int as waiting from pg_stat_activity where wait_event_type = 'Lock'`,
+    );
+    if (rows[0]!.waiting > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error("The racing insert never blocked on the held one.");
 }
 
 function arrangeInput(schoolId: string, materialId: string | null) {
@@ -203,17 +215,28 @@ describe("createSessionMaterial", () => {
     expect(await sessionMaterials(pimpinan())).toHaveLength(1);
   });
 
-  it("returns exists to both of two concurrent adds of one name", async () => {
+  it("returns exists when another add of the name commits first", async () => {
     const editor = await daringEditor();
+    // Hold an uncommitted insert of the name open. The query's look-up cannot see it, so it goes on
+    // to insert, blocks on the unique index, and fails once this commits: the race, made certain.
+    let commit!: () => void;
+    const committing = new Promise<void>((resolve) => (commit = resolve));
+    let held!: () => void;
+    const holding = new Promise<void>((resolve) => (held = resolve));
+    const winner = db.transaction(async (tx) => {
+      await tx.insert(schema.sessionMaterial).values({ name: "Materi Serentak" });
+      held();
+      await committing;
+    });
+    await holding;
 
-    const results = await Promise.all([
-      createSessionMaterial(editor, "Materi Serentak"),
-      createSessionMaterial(editor, "materi serentak"),
-      createSessionMaterial(editor, "MATERI SERENTAK"),
-    ]);
+    const pending = createSessionMaterial(editor, "materi serentak");
+    await waitForALockWait();
+    commit();
+    await winner;
 
-    expect(results.filter((r) => r.kind === "created")).toHaveLength(1);
-    expect(new Set(results.map((r) => (r.kind === "blank" ? null : r.id))).size).toBe(1);
+    expect(await pending).toMatchObject({ kind: "exists", name: "Materi Serentak" });
+    expect(await sessionMaterials(pimpinan())).toHaveLength(1);
   });
 
   it("returns blank for an empty or all-space name", async () => {
