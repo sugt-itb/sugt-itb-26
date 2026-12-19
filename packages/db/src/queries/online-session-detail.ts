@@ -2,10 +2,11 @@ import type { SessionStatus, TimeZone } from "@sugt/domain";
 import { and, asc, eq } from "drizzle-orm";
 
 import { db } from "../client";
-import { session } from "../schema/delivery";
+import { session, sessionMaterial } from "../schema/delivery";
 import { province, school } from "../schema/reference";
 import type { SchoolOption } from "./arrange-online-session";
 import type { Person } from "./caller";
+import { isUnknownMaterialError } from "./session-materials";
 import { requireGrant, requireStaff } from "./staff-only";
 
 /**
@@ -53,6 +54,10 @@ export type OnlineSessionDetail = {
   status: SessionStatus;
   /** Set on a cancelled Session and null on every other, by CHECK. */
   cancelledReason: string | null;
+  /** The Session's Materi (#592), or `null` when none is set. */
+  materialId: string | null;
+  /** That Materi's current name, so a rename shows here at once; `null` with `materialId`. */
+  materialName: string | null;
   /** Every School, for the School picker — the record form's set, since a Session may move School. */
   schools: SchoolOption[];
 };
@@ -103,9 +108,13 @@ export async function onlineSessionDetail(
         pengajarGtkMsName: session.pengajarGtkMsName,
         status: session.status,
         cancelledReason: session.cancelledReason,
+        materialId: session.materialId,
+        materialName: sessionMaterial.name,
       })
       .from(session)
       .innerJoin(school, eq(school.id, session.schoolId))
+      // Left: most Sessions have no Materi, and an inner join would drop them.
+      .leftJoin(sessionMaterial, eq(sessionMaterial.id, session.materialId))
       .where(eq(session.id, id)),
     db
       .select({
@@ -141,6 +150,8 @@ export async function onlineSessionDetail(
       pengajarGtkMsName: first.pengajarGtkMsName!,
       status: first.status,
       cancelledReason: first.cancelledReason,
+      materialId: first.materialId,
+      materialName: first.materialName,
       schools,
     },
   };
@@ -159,6 +170,8 @@ export type OnlineSessionInput = {
   pengajarSiswaName: string;
   /** The GTK-MS cohort's Pengajar name (#318). Required. */
   pengajarGtkMsName: string;
+  /** The Session's Materi (#592), or `null` to clear it. An unknown id is `unknown-material`. */
+  materialId: string | null;
 };
 
 export type UpdateOnlineSessionResult =
@@ -170,7 +183,9 @@ export type UpdateOnlineSessionResult =
   | { outcome: "end-time-required" }
   | { outcome: "end-before-start" }
   /** `held_on` in the future — an online Session records something that happened (#318). */
-  | { outcome: "future-date"; today: string };
+  | { outcome: "future-date"; today: string }
+  /** `materialId` names no Materi (#592), read off `session_material_fk`. */
+  | { outcome: "unknown-material" };
 
 /**
  * Today's date in **WIB** (`YYYY-MM-DD`), the zone an online Session's `held_on` is a day in — the
@@ -217,6 +232,22 @@ export async function updateOnlineSession(
   const today = wibToday();
   if (input.heldOn > today) return { outcome: "future-date", today };
 
+  try {
+    return await writeOnlineSession(sessionId, input, pengajarSiswaName, pengajarGtkMsName);
+  } catch (error) {
+    // Caught outside the transaction, which the violation has already rolled back.
+    if (isUnknownMaterialError(error)) return { outcome: "unknown-material" };
+    throw error;
+  }
+}
+
+/** `updateOnlineSession`'s transaction, once the input has passed its guards. */
+async function writeOnlineSession(
+  sessionId: string,
+  input: OnlineSessionInput,
+  pengajarSiswaName: string,
+  pengajarGtkMsName: string,
+): Promise<UpdateOnlineSessionResult> {
   return await db.transaction(async (tx) => {
     const [row] = await tx
       .select({ status: session.status, mode: session.mode })
@@ -240,6 +271,7 @@ export async function updateOnlineSession(
         endsAt: input.endsAt,
         pengajarSiswaName,
         pengajarGtkMsName,
+        materialId: input.materialId,
       })
       .where(eq(session.id, sessionId));
 

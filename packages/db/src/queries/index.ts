@@ -305,6 +305,12 @@ export {
 } from "./preparation-settings";
 export { onlineSessionDirectory, type DirectoryOnlineSession } from "./online-session-directory";
 export {
+  createSessionMaterial,
+  sessionMaterials,
+  type CreateSessionMaterialResult,
+  type SessionMaterialOption,
+} from "./session-materials";
+export {
   deleteOnlineSession,
   onlineSessionDetail,
   updateOnlineSession,
