@@ -22,8 +22,8 @@ import { optionMatchesQuery, type SingleSelectOption } from "./single-select-com
  * it through `createSessionMaterial` and selects it at once. An `exists` answer (the name in another
  * case, or a colleague adding it first) selects that Materi instead.
  *
- * A Materi added here exists from that moment, even if the form is then cancelled; an Administrator
- * removes unused ones on `/pengaturan`. With nothing picked the field reads **Tanpa materi**, and the
+ * A Materi added here exists from that moment, even if the form is then cancelled. Removing unused
+ * ones is an Administrator's job on `/pengaturan` (#594). With nothing picked the field reads **Tanpa materi**, and the
  * clear button returns it there.
  *
  * Only a Daring Editor reaches the forms it sits in; the write queries check the Grant again.
@@ -73,8 +73,12 @@ function MaterialCombobox({
         items={options}
         value={selected}
         onValueChange={(next: SingleSelectOption | null) => {
-          if (next?.value === ADD_MATERIAL_VALUE) add(query);
-          else onValueChange(next ? next.value : null);
+          if (next?.value === ADD_MATERIAL_VALUE) {
+            add(query);
+            return;
+          }
+          setFailed(false);
+          onValueChange(next ? next.value : null);
         }}
         onInputValueChange={(next: string) => {
           setQuery(next);

@@ -152,10 +152,11 @@ describe("the Materi picker's options", () => {
   });
 
   it("adds a last Tambah materi item for a name no Materi has", () => {
-    expect(materialOptions(materials, "  Etika Riset ").at(-1)).toEqual({
-      value: ADD_MATERIAL_VALUE,
-      label: 'Tambah materi "Etika Riset"',
-    });
+    expect(materialOptions(materials, "  Etika Riset ")).toEqual([
+      { value: "m-1", label: "Berpikir Kritis" },
+      { value: "m-2", label: "Literasi Data" },
+      { value: ADD_MATERIAL_VALUE, label: 'Tambah materi "Etika Riset"' },
+    ]);
   });
 
   it("offers no add item for an existing name in another case or with spaces", () => {

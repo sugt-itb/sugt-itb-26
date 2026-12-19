@@ -490,8 +490,9 @@ School. The record form and the Ubah Sesi dialog have the same searchable dropdo
   **Tambah materi "…"**. Picking it adds that Materi and selects it straight away. If it turns out to
   exist already, in another case or because a colleague added it first, the existing one is selected
   and no second one is made.
-- A Materi added this way stays in the list even if the form is then cancelled. An Administrator
-  removes unused ones on `/pengaturan`.
+- A Materi added this way stays in the list even if the form is then cancelled. Removing unused
+  ones is an Administrator's job on `/pengaturan`
+  ([#594](https://github.com/sugt-itb/sugt-itb-26/issues/594)).
 
 Only a Daring Editor or an Administrator sees the dropdown. Everyone signed in, a Pimpinan included,
 sees the **Materi** row on the detail page, with "—" when none is set.
