@@ -413,6 +413,7 @@ create table session (
   cancelled_reason  text,
   pengajar_siswa_name   text,
   pengajar_gtk_ms_name  text,
+  material_id       uuid references session_material (id) on delete restrict,
 
   created_at        timestamptz not null default now(),
 
@@ -420,12 +421,14 @@ create table session (
   check ((status = 'cancelled') = (cancelled_reason is not null)),
   check (mode <> 'online'
          or (pengajar_siswa_name is not null and pengajar_gtk_ms_name is not null)),
-  check (ends_at is null or ends_at > starts_at)
+  check (ends_at is null or ends_at > starts_at),
+  constraint session_material_online_only check (mode = 'online' or material_id is null)
 );
 
 create unique index session_no_duplicate_offline_per_school
   on session (school_id, held_on, starts_at)
   where status <> 'cancelled' and perjadin_id is not null;
+create index session_material_id_idx on session (material_id);
 ```
 
 **No Session carries a Stream.** The STEM/Research split used to be a property of who taught — the
@@ -637,6 +640,39 @@ ADR-0020) — nor carries a Stream at all since ADR-0038. Consequences left **de
 who can sign in, on both sides now) and the **offline progress metric** (the fixed
 `delivered / TOTAL_SESSIONS_PER_SCHOOL` no longer holds for the offline half, whose Session count per
 School is now variable — ADR-0019). Online progress — six per School — is untouched.
+
+### What was taught: the Session Material
+
+An online Session records its **Session Material**, shown as _Materi_
+([#592](https://github.com/sugt-itb/sugt-itb-26/issues/592)), picked from one list:
+
+```sql
+create table session_material (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null,
+  created_at  timestamptz not null default now(),
+
+  constraint session_material_name_check check (name = btrim(name) and name <> '')
+);
+
+create unique index session_material_name_lower_unique on session_material (lower(name));
+```
+
+- **One list for the whole Programme**, with no `cluster_id`. A third-party LMS runs online delivery
+  and teaches the same material at every School, so a list per Cluster would only hold copies.
+- **Unique regardless of case.** The expression index on `lower(name)` makes "Literasi Data" and
+  "literasi data" one Materi, and the CHECK keeps the stored name trimmed and non-empty. The write
+  trims before inserting, and a duplicate comes back as the Materi that already exists.
+- **`session.material_id` points at the row** and is nullable. A Session may have no Materi, and
+  every Session recorded before migration `0061` has none; nothing was backfilled. Because the name is
+  read through the join, a rename reaches every Session that uses it, past ones included.
+- **`on delete restrict`**: a Materi any Session uses cannot be deleted, whichever path tries.
+  `session_material_id_idx` serves that check. An unused Materi may exist: the picker creates one when
+  it is added, even if the form is then cancelled.
+- **`session_material_online_only`**: an offline Session's `material_id` stays null.
+
+Reading the list is open to anyone signed in; adding to it and setting it on a Session need the
+**Daring Editor** Grant, checked inside each query. None of it writes the Activity Log.
 
 ### Who taught
 

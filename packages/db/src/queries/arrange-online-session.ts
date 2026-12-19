@@ -5,6 +5,7 @@ import { session } from "../schema/delivery";
 import { province, school } from "../schema/reference";
 import type { Person } from "./caller";
 import type { SelectedSchool } from "./rosters";
+import { isUnknownMaterialError } from "./session-materials";
 import { requireGrant, requireStaff } from "./staff-only";
 
 /**
@@ -59,6 +60,11 @@ export type ArrangeOnlineSessionInput = {
   pengajarSiswaName: string;
   /** The GTK-MS Pengajar's name — one free-text name (#318). Required; blank is `pengajar-required`. */
   pengajarGtkMsName: string;
+  /**
+   * The Session's Materi (#592), a `session_material` id, or `null` for none. Optional in practice: a
+   * Session may be recorded without one. An id naming no Materi is refused as `unknown-material`.
+   */
+  materialId: string | null;
 };
 
 /**
@@ -82,7 +88,12 @@ export type ArrangeOnlineSessionResult =
   /** `ends_at` was not strictly after `starts_at` — the app-layer half of `session_ends_after_starts_check`. */
   | { outcome: "end-before-start" }
   /** `held_on` was in the future — an online Session is recorded after it happened (#318). */
-  | { outcome: "future-date"; today: string };
+  | { outcome: "future-date"; today: string }
+  /**
+   * `materialId` names no Materi (#592): a hand-edited request, or a Materi an Administrator deleted
+   * after the form loaded it. Read off `session_material_fk`, not checked beforehand.
+   */
+  | { outcome: "unknown-material" };
 
 /**
  * Today's date in **WIB** (`YYYY-MM-DD`) — the Programme's zone, the one an online Session's `held_on`
@@ -125,21 +136,27 @@ export async function arrangeOnlineSession(
   const today = wibToday();
   if (input.heldOn > today) return { outcome: "future-date", today };
 
-  const [created] = await db
-    .insert(session)
-    .values({
-      schoolId: input.schoolId,
-      mode: "online",
-      status: "delivered",
-      heldOn: input.heldOn,
-      startsAt: input.startsAt,
-      endsAt: input.endsAt,
-      pengajarSiswaName,
-      pengajarGtkMsName,
-    })
-    .returning({ id: session.id });
+  try {
+    const [created] = await db
+      .insert(session)
+      .values({
+        schoolId: input.schoolId,
+        mode: "online",
+        status: "delivered",
+        heldOn: input.heldOn,
+        startsAt: input.startsAt,
+        endsAt: input.endsAt,
+        pengajarSiswaName,
+        pengajarGtkMsName,
+        materialId: input.materialId,
+      })
+      .returning({ id: session.id });
 
-  return { outcome: "recorded", sessionId: created!.id };
+    return { outcome: "recorded", sessionId: created!.id };
+  } catch (error) {
+    if (isUnknownMaterialError(error)) return { outcome: "unknown-material" };
+    throw error;
+  }
 }
 
 /** A School the screen can arrange a Session at, as a picker or a heading names it. */

@@ -36,11 +36,14 @@ import { revalidatePath } from "next/cache";
 /** Edit the Session's fields — School, date, start and end time, and both cohort-named Pengajar (#318) — in one write. */
 export async function updateOnlineSessionAction(
   sessionId: string,
-  input: OnlineSessionInput,
+  input: Omit<OnlineSessionInput, "materialId"> & { materialId?: string | null },
 ): Promise<UpdateOnlineSessionResult> {
   const person = await requirePerson();
 
-  const result = await staffSurface(() => updateOnlineSession(person, sessionId, input));
+  // The dialog does not send a Materi yet (#593 adds the picker), so an absent one means none.
+  const result = await staffSurface(() =>
+    updateOnlineSession(person, sessionId, { ...input, materialId: input.materialId ?? null }),
+  );
   if (result.outcome === "updated") revalidatePath(`/sesi-daring/${sessionId}`);
   return result;
 }
