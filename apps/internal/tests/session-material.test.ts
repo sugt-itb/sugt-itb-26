@@ -4,11 +4,14 @@ import {
   arrangeOnlineSessionAt,
   arrangeOnlineSessionForm,
   createSessionMaterial,
+  deleteSessionMaterial,
   isNotGrantedError,
   isNotStaffError,
   onlineSessionDetail,
   onlineSessionDirectory,
+  renameSessionMaterial,
   sessionMaterials,
+  sessionMaterialsWithUsage,
   updateOnlineSession,
   type Person,
 } from "@sugt/db/queries";
@@ -370,5 +373,160 @@ describe("reading a Session's Materi", () => {
       [withOne.id, material.id, "Materi Baru"],
       [without.id, null, null],
     ]);
+  });
+});
+
+/** A held, uncommitted write, so a racing query blocks on it until `commit` is called. */
+async function holdOpen(
+  write: (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => Promise<unknown>,
+) {
+  let commit!: () => void;
+  const committing = new Promise<void>((resolve) => (commit = resolve));
+  let held!: () => void;
+  const holding = new Promise<void>((resolve) => (held = resolve));
+  const done = db.transaction(async (tx) => {
+    await write(tx);
+    held();
+    await committing;
+  });
+  await holding;
+  return async () => {
+    commit();
+    await done;
+  };
+}
+
+describe("managing Materi on /pengaturan (#594)", () => {
+  beforeEach(resetDatabase);
+
+  async function scene() {
+    const admin = await administrator();
+    const school = await oneSchool();
+    const used = await addSessionMaterial("Materi Terpakai");
+    const unused = await addSessionMaterial("materi Kosong");
+    for (const heldOn of ["2026-01-14", "2026-01-15"]) {
+      const online = await addSession({ schoolId: school.id, heldOn });
+      await db
+        .update(schema.session)
+        .set({ materialId: used.id })
+        .where(eq(schema.session.id, online.id));
+    }
+    return { admin, school, used, unused };
+  }
+
+  it("lists every Materi with how many Sessions use it, by name regardless of case", async () => {
+    const { admin, used, unused } = await scene();
+
+    expect(await sessionMaterialsWithUsage(admin)).toEqual([
+      { id: unused.id, name: "materi Kosong", sessionCount: 0 },
+      { id: used.id, name: "Materi Terpakai", sessionCount: 2 },
+    ]);
+  });
+
+  it("renames a Materi, trimmed, and the new name shows on its Sessions", async () => {
+    const { admin, used } = await scene();
+
+    expect(await renameSessionMaterial(admin, used.id, "  Materi Diperbaiki ")).toEqual({
+      outcome: "renamed",
+      name: "Materi Diperbaiki",
+    });
+    const rows = await onlineSessionDirectory(admin);
+    expect(rows.map((r) => r.materialName)).toEqual(["Materi Diperbaiki", "Materi Diperbaiki"]);
+    const detail = await onlineSessionDetail(admin, rows[0]!.id);
+    if (detail.outcome !== "online") throw new Error("not online");
+    expect(detail.session.materialName).toBe("Materi Diperbaiki");
+  });
+
+  it("lets a Materi change only the case of its own name", async () => {
+    const { admin, used } = await scene();
+
+    expect(await renameSessionMaterial(admin, used.id, "MATERI TERPAKAI")).toEqual({
+      outcome: "renamed",
+      name: "MATERI TERPAKAI",
+    });
+  });
+
+  it("refuses a rename onto another Materi's name in any case, naming it", async () => {
+    const { admin, used } = await scene();
+
+    expect(await renameSessionMaterial(admin, used.id, " MATERI kosong")).toEqual({
+      outcome: "duplicate",
+      name: "materi Kosong",
+    });
+    expect((await sessionMaterialsWithUsage(admin)).map((m) => m.name)).toContain(
+      "Materi Terpakai",
+    );
+  });
+
+  it("refuses a blank rename, and answers not-found for an unknown id", async () => {
+    const { admin, used } = await scene();
+
+    expect(await renameSessionMaterial(admin, used.id, "   ")).toEqual({ outcome: "blank" });
+    expect(await renameSessionMaterial(admin, UNKNOWN_ID, "Materi Baru")).toEqual({
+      outcome: "not-found",
+    });
+  });
+
+  it("refuses a rename as duplicate when the clashing name commits first", async () => {
+    const { admin, used } = await scene();
+    const commit = await holdOpen((tx) =>
+      tx.insert(schema.sessionMaterial).values({ name: "Materi Serentak" }),
+    );
+
+    const pending = renameSessionMaterial(admin, used.id, "materi serentak");
+    await waitForALockWait();
+    await commit();
+
+    expect(await pending).toEqual({ outcome: "duplicate", name: "Materi Serentak" });
+  });
+
+  it("deletes an unused Materi, refuses one in use with its count, and answers not-found", async () => {
+    const { admin, used, unused } = await scene();
+
+    expect(await deleteSessionMaterial(admin, used.id)).toEqual({
+      outcome: "in-use",
+      sessionCount: 2,
+    });
+    expect(await deleteSessionMaterial(admin, unused.id)).toEqual({ outcome: "deleted" });
+    expect(await deleteSessionMaterial(admin, unused.id)).toEqual({ outcome: "not-found" });
+    expect((await sessionMaterialsWithUsage(admin)).map((m) => m.id)).toEqual([used.id]);
+  });
+
+  it("refuses a delete as in-use when a Session takes the Materi first", async () => {
+    const { admin, school, unused } = await scene();
+    const online = await addSession({ schoolId: school.id, heldOn: "2026-01-16" });
+    const commit = await holdOpen((tx) =>
+      tx
+        .update(schema.session)
+        .set({ materialId: unused.id })
+        .where(eq(schema.session.id, online.id)),
+    );
+
+    const pending = deleteSessionMaterial(admin, unused.id);
+    await waitForALockWait();
+    await commit();
+
+    expect(await pending).toEqual({ outcome: "in-use", sessionCount: 1 });
+  });
+
+  it("refuses a Daring Editor without Administrator, and a Pimpinan, on all three", async () => {
+    const { used } = await scene();
+    const editor = await daringEditor();
+
+    await expect(sessionMaterialsWithUsage(editor)).rejects.toSatisfy(isNotGrantedError);
+    await expect(renameSessionMaterial(editor, used.id, "Materi Lain")).rejects.toSatisfy(
+      isNotGrantedError,
+    );
+    await expect(deleteSessionMaterial(editor, used.id)).rejects.toSatisfy(isNotGrantedError);
+    await expect(sessionMaterialsWithUsage(pimpinan())).rejects.toSatisfy(isNotStaffError);
+    await expect(renameSessionMaterial(pimpinan(), used.id, "Materi Lain")).rejects.toSatisfy(
+      isNotStaffError,
+    );
+    await expect(deleteSessionMaterial(pimpinan(), used.id)).rejects.toSatisfy(isNotStaffError);
+    const [row] = await db
+      .select({ name: schema.sessionMaterial.name })
+      .from(schema.sessionMaterial)
+      .where(eq(schema.sessionMaterial.id, used.id));
+    expect(row!.name).toBe("Materi Terpakai");
   });
 });

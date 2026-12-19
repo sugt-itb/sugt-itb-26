@@ -306,9 +306,15 @@ export {
 export { onlineSessionDirectory, type DirectoryOnlineSession } from "./online-session-directory";
 export {
   createSessionMaterial,
+  deleteSessionMaterial,
+  renameSessionMaterial,
   sessionMaterials,
+  sessionMaterialsWithUsage,
   type CreateSessionMaterialResult,
+  type DeleteSessionMaterialResult,
+  type RenameSessionMaterialResult,
   type SessionMaterialOption,
+  type SessionMaterialUsage,
 } from "./session-materials";
 export {
   deleteOnlineSession,

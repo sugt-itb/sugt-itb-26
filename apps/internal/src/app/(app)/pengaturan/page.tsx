@@ -10,6 +10,7 @@ import {
   driveConnectionCard,
   hasGrant,
   keuanganSourceCard,
+  sessionMaterialsWithUsage,
   type DriveConnectionCard,
   type KeuanganSourceCard,
 } from "@sugt/db/queries";
@@ -29,6 +30,7 @@ import { forbidden } from "next/navigation";
 import { connectDriveAction } from "./actions";
 import { KeuanganSourceForm } from "./keuangan-source-form";
 import { PeriksaKoneksi } from "./periksa-koneksi";
+import { SessionMaterialsCard } from "./session-materials-section";
 
 export const metadata: Metadata = { title: "Pengaturan" };
 
@@ -39,12 +41,12 @@ export const metadata: Metadata = { title: "Pengaturan" };
 export const maxDuration = 60;
 
 /**
- * **Pengaturan** (#372) — Administrator only. It holds two cards: the company Google Drive that
- * transaction evidence is stored in (ADR-0040), and below it the spreadsheet tab `/keuangan` reads
- * (#571, ADR-0064).
+ * **Pengaturan** (#372) — Administrator only. It holds three cards: the company Google Drive that
+ * transaction evidence is stored in (ADR-0040), the spreadsheet tab `/keuangan` reads (#571,
+ * ADR-0064), and the online Sessions' Materi list, to rename or delete (#594).
  *
  * Anyone else, a Pimpinan included, gets `forbidden()` and the 403. That is the page's gate; the
- * connect action, the callback and the Block B source's save action each re-check Administrator themselves, because a layout or page
+ * connect action, the callback, the Block B source's save action and the Materi actions each re-check Administrator themselves, because a layout or page
  * does not run before a Server Action or a Route Handler. The sidebar hides the link from the same
  * people, so the 403 is only ever reached by a direct URL.
  */
@@ -54,6 +56,7 @@ export default async function Page({ searchParams }: PageProps<"/pengaturan">) {
 
   const connection = await driveConnectionCard(person);
   const keuanganSource = await keuanganSourceCard(person);
+  const materials = await sessionMaterialsWithUsage(person);
   const accountEmail = requireEnv("GOOGLE_DRIVE_ACCOUNT_EMAIL");
   const outcome = parseDriveConnectOutcome((await searchParams).drive);
 
@@ -77,6 +80,7 @@ export default async function Page({ searchParams }: PageProps<"/pengaturan">) {
           accountEmail={accountEmail}
         />
         <KeuanganCard source={keuanganSource} />
+        <SessionMaterialsCard materials={materials} />
       </div>
     </div>
   );
