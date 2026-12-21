@@ -8,6 +8,7 @@ import {
 } from "-/lib/xlsx-parts";
 import { type CellValue, readSheet } from "read-excel-file/node";
 
+import { type BlokTab, readBlok } from "./blok";
 import { type RekapTab, readRekap } from "./rekap";
 import {
   fail,
@@ -39,8 +40,14 @@ import { lpjTab, type LpjTabSlug } from "./tabs";
  * `detail` for `/pengaturan`; nothing is ever partly read.
  */
 
-/** Each tab the app reads today, by slug. The Blok tabs join as their readers land (#601, #602). */
-export type LpjWorkbook = { rekap: TabResult<RekapTab> };
+/** Each tab the app reads today, by slug. Blok B and D join when their reader lands (#602). */
+export type LpjWorkbook = {
+  rekap: TabResult<RekapTab>;
+  "blok-a": TabResult<BlokTab>;
+  "blok-c": TabResult<BlokTab>;
+  "blok-e": TabResult<BlokTab>;
+  "blok-f": TabResult<BlokTab>;
+};
 
 /** The read: each tab's own result, or a failure to fetch or open the workbook at all. */
 export type LpjWorkbookResult = { ok: true; workbook: LpjWorkbook } | TabFailure;
@@ -146,7 +153,17 @@ export async function readLpjWorkbook(bytes: Uint8Array): Promise<LpjWorkbookRes
     }
   }
 
-  return { ok: true, workbook: { rekap: await tab("rekap", readRekap) } };
+  const [rekap, blokA, blokC, blokE, blokF] = await Promise.all([
+    tab("rekap", readRekap),
+    tab("blok-a", readBlok),
+    tab("blok-c", readBlok),
+    tab("blok-e", readBlok),
+    tab("blok-f", readBlok),
+  ]);
+  return {
+    ok: true,
+    workbook: { rekap, "blok-a": blokA, "blok-c": blokC, "blok-e": blokE, "blok-f": blokF },
+  };
 }
 
 /** How long the sheet has to answer before the read fails rather than holding the page open. */

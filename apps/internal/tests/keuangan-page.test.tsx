@@ -1,3 +1,4 @@
+import { toggled } from "-/app/(app)/keuangan/blok-view";
 import Page from "-/app/(app)/keuangan/page";
 import { fetchLpjWorkbook, type LpjWorkbookResult, readLpjWorkbook } from "-/lib/keuangan/workbook";
 import { requirePerson } from "-/lib/person";
@@ -8,7 +9,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { addPerson, resetDatabase } from "./support/fixtures";
-import { lpjWorkbook } from "./support/lpj";
+import {
+  blokRows,
+  blokSheet,
+  lpjWorkbook,
+  REKAP_HEADER,
+  rekapRows,
+  rekapSheet,
+} from "./support/lpj";
 
 /**
  * **`/keuangan`, the page** (#550, #600): a read-only view of Finance's LPJ workbook, one tab at a
@@ -180,9 +188,9 @@ describe("the tab strip", () => {
   );
 
   it("shows a Blok tab's notice and none of the Rekap tab", async () => {
-    const html = await renderAs(admin, "blok-c");
+    const html = await renderAs(admin, "blok-b");
 
-    expect(html).toContain("Tab Blok C belum tersedia.");
+    expect(html).toContain("Tab Blok B belum tersedia.");
     expect(html).not.toContain("<table");
     expect(html).not.toContain("Milestones 100%");
   });
@@ -299,16 +307,11 @@ describe("a failed read", () => {
   it("fails only the Rekap tab when it has drifted, keeping the strip and no part of the tab", async () => {
     vi.mocked(requirePerson).mockResolvedValue(keuangan);
     await storeSource();
-    vi.mocked(fetchLpjWorkbook).mockResolvedValue({
-      ok: true,
-      workbook: {
-        rekap: {
-          ok: false,
-          error: "Gagal memuat data keuangan dari spreadsheet",
-          detail: 'Baris 5: kolom "Serapan" tidak ada di kepala tabel.',
-        },
-      },
-    });
+    const rows = rekapRows();
+    rows[4] = REKAP_HEADER.map((cell) => (cell === "Serapan" ? "Persen" : cell));
+    vi.mocked(fetchLpjWorkbook).mockResolvedValue(
+      await readLpjWorkbook(lpjWorkbook(rekapSheet(rows))),
+    );
 
     const html = await render();
 
@@ -320,7 +323,135 @@ describe("a failed read", () => {
 
     // Another tab still opens: the broken one fails alone.
     const blok = await render("blok-a");
-    expect(blok).toContain("Tab Blok A belum tersedia.");
+    expect(blok).toContain("Line Satu Contoh");
     expect(blok).not.toContain("Gagal memuat");
+  });
+
+  it("fails only a Blok tab that has drifted, while Rekap and the other Blok tabs render", async () => {
+    vi.mocked(requirePerson).mockResolvedValue(keuangan);
+    await storeSource();
+    const rows = blokRows("C", "link");
+    rows[10] = ["C.3", "Judul tanpa angka", null, null, null, null, null, null, null, null, null];
+    vi.mocked(fetchLpjWorkbook).mockResolvedValue(
+      await readLpjWorkbook(lpjWorkbook(undefined, { C: blokSheet("C", "link", rows) })),
+    );
+
+    const blokC = await render("blok-c");
+    expect(blokC).toContain("Gagal memuat data keuangan dari spreadsheet");
+    expect(blokC).not.toContain("Baris 11");
+    expect(blokC).not.toContain("<table");
+    expect(strip(blokC).selected).toEqual(["Blok C"]);
+
+    for (const [tab, text] of [
+      [undefined, "Milestones 100%"],
+      ["blok-a", "Line Satu Contoh"],
+      ["blok-f", "Line Satu Contoh"],
+    ] as const) {
+      const html = await render(tab);
+      expect(html).toContain(text);
+      expect(html).not.toContain("Gagal memuat");
+    }
+  });
+});
+
+describe("a Blok tab", () => {
+  const admin = person("Staff", ["Administrator"]);
+
+  /** The markup from `start` up to (not including) `end`. */
+  const between = (html: string, start: string, end: string) =>
+    html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
+
+  it.each([["blok-a"], ["blok-c"], ["blok-e"], ["blok-f"]])(
+    "%s shows the Blok header row's summary, then its Budget Lines in sheet order",
+    async (tab) => {
+      const html = await renderAs(admin, tab);
+
+      const summary = html.slice(0, html.indexOf("<table"));
+      expect(summary).toContain("Blok Lain Contoh");
+      expect(summary).toContain("Rp5.000.000");
+      expect(summary).toContain("Rp3.000.000");
+      expect(summary).toContain("Rp2.000.000");
+      const lines = [
+        "Line Satu Contoh",
+        "Line Dua Contoh",
+        "Line Tiga Contoh",
+        "Line Empat Contoh",
+      ];
+      const at = lines.map((line) => html.indexOf(line));
+      expect(at.every((index) => index > 0)).toBe(true);
+      expect([...at].sort((a, b) => a - b)).toEqual(at);
+    },
+  );
+
+  it("puts a line's Expenditures in place behind its toggle, closed, with no further read", async () => {
+    const html = await renderAs(admin, "blok-c");
+
+    expect(html).toMatch(/aria-expanded="false" aria-controls="baris-6-pengeluaran"/);
+    expect(html).toMatch(/<tr[^>]*id="baris-6-pengeluaran"[^>]*hidden=""/);
+    const expenditures = between(html, 'id="baris-6-pengeluaran"', "Line Dua Contoh");
+    for (const text of [
+      "Pengeluaran 1a",
+      "Pengeluaran 1b",
+      "Pengeluaran 1c",
+      "12 Okt 2026",
+      "12-13 Okt 2026",
+      "Rp250.000",
+      "Orang × Bulan",
+    ]) {
+      expect(expenditures).toContain(text);
+    }
+    // A line with no Expenditures has no toggle.
+    expect(html).not.toContain('aria-controls="baris-10-pengeluaran"');
+    expect(fetchLpjWorkbook).toHaveBeenCalledTimes(1);
+  });
+
+  it("links a bukti cell to its hyperlink in a new tab, and shows a bukti with none as text", async () => {
+    const html = await renderAs(admin, "blok-c");
+
+    expect(html).toMatch(
+      /<a[^>]*href="https:\/\/drive\.google\.com\/file\/d\/made-up-C-bukti-1a\/view"[^>]*target="_blank"[^>]*rel="noopener noreferrer"[^>]*>bukti-1a<\/a>/,
+    );
+    expect(html).toContain("bukti-1b.pdf");
+    expect(html).not.toMatch(/<a[^>]*>bukti-1b\.pdf<\/a>/);
+  });
+
+  it("shows Expenditures directly under the Blok in their place, with their Kode", async () => {
+    const html = await renderAs(admin, "blok-c");
+
+    const loose = html.indexOf(">C.13<");
+    expect(loose).toBeGreaterThan(html.indexOf("Line Tiga Contoh"));
+    expect(loose).toBeLessThan(html.indexOf("Line Empat Contoh"));
+    expect(between(html, ">C.13<", "Line Empat Contoh")).toContain("Pengeluaran Langsung Lanjutan");
+    expect(html).not.toMatch(/<tr[^>]*data-loose=""[^>]*hidden/);
+  });
+
+  it("shows a line's own Nilai, text in a money cell, and marks a negative Sisa", async () => {
+    const html = await renderAs(admin, "blok-c");
+
+    const line = between(html, "Line Dua Contoh", "Line Tiga Contoh");
+    expect(line).toContain("Rp75.000");
+    expect(line).toContain(">#REF!<");
+    expect(line).toMatch(/<[^>]*data-negative="true"[^>]*>-Rp100\.000</);
+  });
+
+  it("shows each Status as a badge toned by its prefix, its text as written", async () => {
+    const html = await renderAs(admin, "blok-c");
+
+    const badge = (text: string) =>
+      new RegExp(`<span[^>]*data-tone="([a-z]+)"[^>]*>${text}</span>`).exec(html)?.[1];
+    expect(badge("⚠ Melebihi pagu")).toBe("warning");
+    expect(badge("Belum ada realisasi")).toBe("muted");
+    expect(badge("OK")).toBe("neutral");
+  });
+});
+
+describe("opening a Budget Line", () => {
+  it("opens a closed one and closes an open one, leaving the others as they were", () => {
+    const none = new Set<number>();
+    const first = toggled(none, 6);
+    expect([...first]).toEqual([6]);
+    expect([...toggled(first, 15)].sort((a, b) => a - b)).toEqual([6, 15]);
+    expect([...toggled(toggled(first, 15), 6)]).toEqual([15]);
+    expect([...none]).toEqual([]);
   });
 });

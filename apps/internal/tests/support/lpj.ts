@@ -42,11 +42,212 @@ export function rekapRows(): (XlsxCell[] | null)[] {
 
 export const rekapSheet = (rows = rekapRows()): XlsxSheet => ({ name: "Rekap Blok A-B-E", rows });
 
-/** The whole workbook: a hidden `Pagu RAB`, the Rekap tab as given, and a Blok tab. */
-export function lpjWorkbook(rekap: XlsxSheet | null = rekapSheet()): Uint8Array<ArrayBuffer> {
+/** The Blok tabs the app reads, as the workbook has them: A and E spell their headers one way, C and F the other. */
+export const BLOK_SHEETS = (): Record<"A" | "C" | "E" | "F", XlsxSheet> => ({
+  A: blokSheet("A", "sifat"),
+  C: blokSheet("C", "link"),
+  E: blokSheet("E", "sifat"),
+  F: blokSheet("F", "link"),
+});
+
+/**
+ * The whole workbook: a hidden `Pagu RAB`, the Rekap tab as given, the Blok tabs (any replaced by
+ * `blok`, or left out where `null`), and Blok B and D, which nothing reads yet.
+ */
+export function lpjWorkbook(
+  rekap: XlsxSheet | null = rekapSheet(),
+  blok: Partial<Record<"A" | "C" | "E" | "F", XlsxSheet | null>> = {},
+): Uint8Array<ArrayBuffer> {
+  const sheets = { ...BLOK_SHEETS(), ...blok };
   return xlsx([
     { name: "Pagu RAB", hidden: true, rows: [["Pagu tersembunyi"]] },
     ...(rekap ? [rekap] : []),
-    { name: "Blok A", rows: [["Blok A — contoh"]] },
+    ...(["A", "C", "E", "F"] as const).flatMap((letter) =>
+      sheets[letter] ? [sheets[letter]] : [],
+    ),
+    { name: "Blok B", rows: [["Blok B — belum dibaca"]] },
+    { name: "Blok D", rows: [["Blok D — belum dibaca"]] },
   ]);
 }
+
+/** The Blok tabs' two spellings of the Sifat and evidence headers. */
+export type BlokSpelling = "sifat" | "link";
+
+export function blokHeader(spelling: BlokSpelling): XlsxCell[] {
+  return [
+    "Kode",
+    "Uraian",
+    "Tanggal",
+    spelling === "sifat" ? "Sifat" : "Link Bukti",
+    "Nilai transaksi",
+    "Pagu RAB",
+    "Realisasi",
+    "Sisa",
+    "Status",
+    spelling === "sifat" ? "Nama file bukti" : "Link / nama file bukti",
+    "Keterangan",
+  ];
+}
+
+/**
+ * A Blok tab's rows, from row 1, for Blok `letter`. After a title, a note and the header (row 4):
+ *
+ * - row 5, the Blok header row, its Uraian deliberately another Blok's name;
+ * - row 6, Budget Line `X.1`, then three Expenditures under it — a blank Kode with a hyperlinked
+ *   bukti and a date cell (7), a repeated Kode with a text date and a bukti with no link (8), and an
+ *   extending Kode (9);
+ * - row 10, Budget Line `X.2`, carrying a Nilai of its own, `#REF!` in Realisasi, a negative Sisa and
+ *   a `⚠` Status;
+ * - row 11, Budget Line `X.3`, with only a Pagu and a Keterangan;
+ * - row 12 blank, then rows 13–14 directly under the Blok: `X.13`, and a blank-Kode row after it;
+ * - row 15, Budget Line `X.4`, Status `Belum ada realisasi`.
+ */
+export function blokRows(letter: string, spelling: BlokSpelling = "sifat"): (XlsxCell[] | null)[] {
+  const link = (name: string) => ({
+    text: name,
+    link: `https://drive.google.com/file/d/made-up-${letter}-${name}/view`,
+  });
+  return [
+    [`Blok ${letter} — Rincian Contoh`],
+    ["Catatan: semua angka di sini contoh."],
+    null,
+    blokHeader(spelling),
+    [
+      `Blok ${letter}`,
+      "Blok Lain Contoh",
+      null,
+      null,
+      null,
+      5_000_000,
+      3_000_000,
+      2_000_000,
+      "OK",
+      null,
+      null,
+    ],
+    [
+      `${letter}.1`,
+      "Line Satu Contoh",
+      null,
+      null,
+      null,
+      1_000_000,
+      600_000,
+      400_000,
+      "OK",
+      null,
+      "Ket satu",
+    ],
+    [
+      null,
+      "Pengeluaran 1a",
+      { date: "2026-10-12" },
+      "Riil",
+      250_000,
+      null,
+      null,
+      null,
+      null,
+      link("bukti-1a"),
+      null,
+    ],
+    [
+      `${letter}.1`,
+      "Pengeluaran 1b",
+      "12-13 Okt 2026",
+      "Porsi",
+      350_000,
+      null,
+      null,
+      null,
+      null,
+      "bukti-1b.pdf",
+      null,
+    ],
+    [
+      `${letter}.1.2`,
+      "Pengeluaran 1c",
+      null,
+      "Orang × Bulan",
+      1_000,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "Ket 1c",
+    ],
+    [
+      `${letter}.2`,
+      "Line Dua Contoh",
+      null,
+      null,
+      75_000,
+      2_000_000,
+      { error: "#REF!" },
+      -100_000,
+      "⚠ Melebihi pagu",
+      null,
+      null,
+    ],
+    [
+      `${letter}.3`,
+      "Line Tiga Contoh",
+      null,
+      null,
+      null,
+      500_000,
+      null,
+      null,
+      null,
+      null,
+      "Hanya pagu",
+    ],
+    null,
+    [
+      `${letter}.13`,
+      "Pengeluaran Langsung",
+      { date: "2026-11-01" },
+      "Riil",
+      90_000,
+      null,
+      null,
+      null,
+      null,
+      link("bukti-13"),
+      null,
+    ],
+    [
+      null,
+      "Pengeluaran Langsung Lanjutan",
+      null,
+      "Riil",
+      10_000,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ],
+    [
+      `${letter}.4`,
+      "Line Empat Contoh",
+      null,
+      null,
+      null,
+      100_000,
+      0,
+      100_000,
+      "Belum ada realisasi",
+      null,
+      null,
+    ],
+  ];
+}
+
+export const blokSheet = (
+  letter: string,
+  spelling: BlokSpelling = "sifat",
+  rows = blokRows(letter, spelling),
+): XlsxSheet => ({ name: `Blok ${letter}`, rows });

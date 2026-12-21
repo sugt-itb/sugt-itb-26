@@ -1,6 +1,6 @@
 import { formatWibDayIndonesian } from "-/lib/format-wib";
-import { lpjTabOf } from "-/lib/keuangan/tabs";
-import { fetchLpjWorkbook } from "-/lib/keuangan/workbook";
+import { type LpjTab, lpjTabOf } from "-/lib/keuangan/tabs";
+import { fetchLpjWorkbook, type LpjWorkbook } from "-/lib/keuangan/workbook";
 import { requirePerson } from "-/lib/person";
 import { canViewKeuangan, hasGrant, keuanganSourceForRead } from "@sugt/db/queries";
 import { Alert, AlertDescription } from "@sugt/ui/components/alert";
@@ -8,15 +8,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { forbidden } from "next/navigation";
 
+import { BlokView } from "./blok-view";
 import { KeuanganTabs } from "./keuangan-tabs";
 import { RekapView } from "./rekap-view";
 
 export const metadata: Metadata = { title: "Keuangan" };
 
 /**
- * **Keuangan** (#550, #600, ADR-0066) — a read-only view of Finance's **LPJ workbook**: a tab strip of
- * Rekap and Blok A to F, the tab held in the URL (`?tab=blok-a`), Rekap the default and the fallback
- * for any value it does not know. Nothing is entered here, nothing from the workbook is stored, and
+ * **Keuangan** (#550, #600, #601, ADR-0066) — a read-only view of Finance's **LPJ workbook**: a tab
+ * strip of Rekap and Blok A to F, the tab held in the URL (`?tab=blok-a`), Rekap the default and the
+ * fallback for any value it does not know. Blok A, C, E and F are read; Blok B and D are still a
+ * notice (#602). Nothing is entered here, nothing from the workbook is stored, and
  * nothing is exported; Finance keeps working in their sheet.
  *
  * **Who reads it:** whoever `canViewKeuangan` admits — a Staff Person holding Keuangan (an
@@ -78,21 +80,35 @@ export default async function Page({ searchParams }: PageProps<"/keuangan">) {
         ) : (
           result && (
             <KeuanganTabs tab={tab.slug}>
-              {tab.slug === "rekap" ? (
-                result.workbook.rekap.ok ? (
-                  <RekapView tab={result.workbook.rekap.tab} />
-                ) : (
-                  <Failure error={result.workbook.rekap.error} />
-                )
-              ) : (
-                <p className="text-sm text-muted-foreground">Tab {tab.label} belum tersedia.</p>
-              )}
+              <TabContent
+                tab={tab}
+                workbook={result.workbook}
+              />
             </KeuanganTabs>
           )
         )}
       </div>
     </div>
   );
+}
+
+/** The chosen tab: its view, its failure, or — for a tab not read yet — a notice. */
+function TabContent({ tab, workbook }: { tab: LpjTab; workbook: LpjWorkbook }) {
+  switch (tab.slug) {
+    case "rekap": {
+      const rekap = workbook.rekap;
+      return rekap.ok ? <RekapView tab={rekap.tab} /> : <Failure error={rekap.error} />;
+    }
+    case "blok-a":
+    case "blok-c":
+    case "blok-e":
+    case "blok-f": {
+      const blok = workbook[tab.slug];
+      return blok.ok ? <BlokView tab={blok.tab} /> : <Failure error={blok.error} />;
+    }
+    default:
+      return <p className="text-sm text-muted-foreground">Tab {tab.label} belum tersedia.</p>;
+  }
 }
 
 /** The generic failure sentence, for the page or for one tab. */
