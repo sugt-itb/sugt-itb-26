@@ -84,18 +84,19 @@ const KLASTER_KIND: Record<KlasterColumn, ColumnKind> = {
   "Kelompok ⚠": "text",
 };
 
-/** The entries, with each run of Expenditures directly under the Blok gathered into one group. */
-type Group = Exclude<BlokEntry, { kind: "expenditure" }> | { kind: "loose"; rows: BlokRow[] };
+/** What the detail table shows at its top level: an entry, or a run of loose Expenditures. */
+type TopItem = Exclude<BlokEntry, { kind: "expenditure" }> | { kind: "loose"; rows: BlokRow[] };
 
-function grouped(entries: BlokEntry[]): Group[] {
-  const groups: Group[] = [];
+/** The entries, with each run of Expenditures directly under the Blok gathered into one item. */
+function topItems(entries: BlokEntry[]): TopItem[] {
+  const items: TopItem[] = [];
   for (const entry of entries) {
-    const last = groups.at(-1);
-    if (entry.kind !== "expenditure") groups.push(entry);
+    const last = items.at(-1);
+    if (entry.kind !== "expenditure") items.push(entry);
     else if (last?.kind === "loose") last.rows.push(entry.row);
-    else groups.push({ kind: "loose", rows: [entry.row] });
+    else items.push({ kind: "loose", rows: [entry.row] });
   }
-  return groups;
+  return items;
 }
 
 /** Which lines are open after one is pressed: it opens if closed and closes if open. */
@@ -182,11 +183,11 @@ export function BlokTable({ tab, ...openness }: { tab: BlokTab } & Openness) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {grouped(tab.entries).map((group) => {
-            if (group.kind === "loose") {
+          {topItems(tab.entries).map((item) => {
+            if (item.kind === "loose") {
               return (
                 <TableRow
-                  key={`loose-${group.rows[0]!.sheetRow}`}
+                  key={`loose-${item.rows[0]!.sheetRow}`}
                   data-loose=""
                   className="hover:bg-transparent"
                 >
@@ -195,18 +196,18 @@ export function BlokTable({ tab, ...openness }: { tab: BlokTab } & Openness) {
                     className="p-3"
                   >
                     <Expenditures
-                      rows={group.rows}
+                      rows={item.rows}
                       withKode
                     />
                   </TableCell>
                 </TableRow>
               );
             }
-            if (group.kind === "line") {
+            if (item.kind === "line") {
               return (
                 <LineRows
-                  key={group.line.row.sheetRow}
-                  line={group.line}
+                  key={item.line.row.sheetRow}
+                  line={item.line}
                   nested={false}
                   {...openness}
                 />
@@ -214,8 +215,8 @@ export function BlokTable({ tab, ...openness }: { tab: BlokTab } & Openness) {
             }
             return (
               <KelompokRows
-                key={group.kelompok.row.sheetRow}
-                kelompok={group.kelompok}
+                key={item.kelompok.row.sheetRow}
+                kelompok={item.kelompok}
                 {...openness}
               />
             );
@@ -257,13 +258,16 @@ function Toggle({
   );
 }
 
-/** A Kelompok row, then — only while it is open — its Budget Lines. Closed, its Uraian's first line. */
+/**
+ * A Kelompok row, then — only while it is open — its Budget Lines. Closed, its Uraian's first line;
+ * it opens whenever there is more to show, Budget Lines or the rest of its Uraian.
+ */
 function KelompokRows({ kelompok, ...openness }: Openness & { kelompok: Kelompok }) {
   const { row, lines } = kelompok;
   const isOpen = openness.open.has(row.sheetRow);
   const uraian = row.cells.Uraian;
-  const shown =
-    !isOpen && uraian?.kind === "text" ? { ...uraian, text: uraian.text.split("\n")[0]! } : uraian;
+  const [firstLine, ...rest] = uraian?.kind === "text" ? uraian.text.split("\n") : [];
+  const shown = !isOpen && uraian?.kind === "text" ? { ...uraian, text: firstLine! } : uraian;
   return (
     <>
       <TableRow
@@ -271,7 +275,7 @@ function KelompokRows({ kelompok, ...openness }: Openness & { kelompok: Kelompok
         className="bg-muted/40 font-medium"
       >
         {LINE_COLUMNS.map((column) =>
-          column === "Kode" && lines.length > 0 ? (
+          column === "Kode" && (lines.length > 0 || rest.length > 0) ? (
             <Toggle
               key={column}
               row={row}
@@ -341,7 +345,7 @@ function LineRows({ line, nested, ...openness }: Openness & { line: BudgetLine; 
           id={`baris-${sub.sheetRow}`}
           data-luring=""
           hidden={!isOpen}
-          className={cn("bg-muted/30 hover:bg-muted/30", "[&>td:nth-child(2)]:pl-8")}
+          className="bg-muted/30 hover:bg-muted/30 [&>td:nth-child(2)]:pl-8"
         >
           {LINE_COLUMNS.map((column) => (
             <SheetTableCell

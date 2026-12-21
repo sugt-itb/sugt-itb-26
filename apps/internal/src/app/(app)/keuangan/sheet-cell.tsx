@@ -1,4 +1,4 @@
-import type { SheetCell } from "-/lib/keuangan/sheet";
+import type { SheetCell, SheetRow } from "-/lib/keuangan/sheet";
 import { formatRupiah } from "@sugt/domain";
 import { Badge } from "@sugt/ui/components/badge";
 import {
@@ -176,7 +176,7 @@ export function SheetTable<C extends string>({
 }: {
   columns: readonly C[];
   kinds: Record<C, ColumnKind>;
-  rows: { sheetRow: number; cells: Record<C, SheetCell | null> }[];
+  rows: SheetRow<C>[];
 }) {
   return (
     <Table>

@@ -15,6 +15,7 @@ import {
   blokBSheet,
   blokRows,
   blokSheet,
+  detailRow,
   lpjWorkbook,
   REKAP_HEADER,
   rekapRows,
@@ -548,6 +549,29 @@ describe("Blok B and D", () => {
     const open = vi.fn();
     pressEveryToggle(BlokTable({ tab, open: new Set([12]), onToggle: open }));
     expect(open.mock.calls).toEqual([[12], [13], [18], [22]]);
+  });
+
+  it("lets a Kelompok with no Budget Lines open to its full Uraian", async () => {
+    const rows = blokBRows();
+    rows.push(
+      detailRow({ Kode: "K9-G09", Uraian: "Kelompok Tanpa Line\nSMA Contoh Empat", Status: "OK" }),
+    );
+    const result = await readLpjWorkbook(lpjWorkbook(undefined, { B: blokBSheet(rows) }));
+    if (!result.ok || !result.workbook["blok-b"].ok) throw new Error("Blok B should read");
+    const tab = result.workbook["blok-b"].tab;
+
+    const onToggle = vi.fn();
+    pressEveryToggle(BlokTable({ tab, open: new Set(), onToggle }));
+    expect(onToggle.mock.calls.at(-1)).toEqual([25]);
+    expect(
+      renderToStaticMarkup(
+        <BlokTable
+          tab={tab}
+          open={new Set([25])}
+          onToggle={() => {}}
+        />,
+      ),
+    ).toContain("Kelompok Tanpa Line\nSMA Contoh Empat");
   });
 
   it("shows Blok D's event line directly under the Blok, outside its closed Kelompoks", async () => {

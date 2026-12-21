@@ -5,6 +5,7 @@ import {
   headerRows,
   type SheetCell,
   type SheetGrid,
+  type SheetRow,
   type TableHeader,
   tableHeader,
 } from "./sheet";
@@ -57,13 +58,17 @@ export type BlokColumn = keyof typeof BLOK_COLUMNS;
 /** The figures that make a row a Budget Line. */
 const LINE_FIGURES: readonly BlokColumn[] = ["Pagu RAB", "Realisasi", "Sisa", "Status"];
 
-/** One row of a Blok tab: its number in the sheet, and its cell under each column. */
-export type BlokRow = { sheetRow: number; cells: Record<BlokColumn, SheetCell | null> };
+/** One row of a Blok tab's detail table. */
+export type BlokRow = SheetRow<BlokColumn>;
 
 /** A Budget Line: its Luring sub-rows (Blok B), then its Expenditures, each in sheet order. */
 export type BudgetLine = { row: BlokRow; luring: BlokRow[]; expenditures: BlokRow[] };
 
-/** A Kelompok row of Blok B or D, and the Budget Lines beneath it. */
+/**
+ * A Kelompok row of Blok B or D, and the Budget Lines beneath it. The workbook's Kelompok is a
+ * Sub-Cluster (CONTEXT.md), kept under the workbook's word because it is shown as written and linked
+ * to no Sub-Cluster.
+ */
 export type Kelompok = { row: BlokRow; lines: BudgetLine[] };
 
 /**
@@ -103,7 +108,7 @@ export const KLASTER_COLUMNS = [
 
 export type KlasterColumn = (typeof KLASTER_COLUMNS)[number];
 
-export type KlasterRow = { sheetRow: number; cells: Record<KlasterColumn, SheetCell | null> };
+export type KlasterRow = SheetRow<KlasterColumn>;
 
 /** Five of its nine columns make a row the Klaster header; the detail header shares only three. */
 const KLASTER_HEADER = tableHeader(
@@ -149,46 +154,60 @@ function onlyHeader<C extends string>(grid: SheetGrid, header: TableHeader<C>, w
   return rows[0]!;
 }
 
+/** A tab's contents and how many rows were read. */
+type Read = { tab: BlokTab; rowCount: number };
+
+/** A lone text cell: a title or section line, such as `B. RINCIAN PER KELOMPOK`. */
+const isTitleLine = (line: SheetCell[]) => line.length === 1 && line[0]!.kind === "text";
+
 /**
  * Read a Blok tab with the two-level shape — Blok A, C, E and F — or throw the drift that stops it.
  */
-export function readBlok(grid: SheetGrid): { tab: BlokTab; rowCount: number } {
-  return readDetail(grid, false);
+export function readBlok(grid: SheetGrid): Read {
+  return readDetail(grid, null);
 }
 
 /**
  * Read Blok D: the generic shape with a Kelompok level (#602). See {@link readDetail} for where a
  * Kelompok ends.
  */
-export function readKelompokBlok(grid: SheetGrid): { tab: BlokTab; rowCount: number } {
-  return readDetail(grid, true);
+export function readBlokD(grid: SheetGrid): Read {
+  return readDetail(grid, "D");
 }
 
 /**
- * Read Blok B: its Klaster table, then the Kelompok shape of {@link readKelompokBlok} under the
- * detail header (#602).
+ * Read Blok B: its Klaster table, then the Kelompok shape of {@link readBlokD} under the detail
+ * header (#602).
  *
  * The Klaster table is the one row headed by {@link KLASTER_COLUMNS}, above the detail header, and
- * the rows straight under it — a row per Klaster and `TOTAL` — up to the first blank row or lone
- * text line (the `B. RINCIAN PER KELOMPOK` section title). Its title is the lone text line straight
- * above its header, if there is one. A missing or repeated Klaster header fails the tab.
+ * the rows under it — a row per Klaster and `TOTAL` — blank rows skipped, up to the first lone text
+ * line (the `B. RINCIAN PER KELOMPOK` section title). Its title is the lone text line straight above
+ * its header, if there is one. Between its end and the detail header only blank rows and lone text
+ * lines may stand: anything else, like a missing or repeated Klaster header, fails the tab.
  */
-export function readBlokB(grid: SheetGrid): { tab: BlokTab; rowCount: number } {
-  const detail = readDetail(grid, true);
-  const detailAt = onlyHeader(grid, HEADER, "kepala tabel");
+export function readBlokB(grid: SheetGrid): Read {
+  const { headerIndex, ...detail } = readDetail(grid, "B");
   const at = onlyHeader(grid, KLASTER_HEADER, "kepala tabel Klaster");
-  if (at > detailAt) fail(`Baris ${at + 1}: tabel Klaster harus di atas kepala tabel rincian.`);
+  if (at > headerIndex) fail(`Baris ${at + 1}: tabel Klaster harus di atas kepala tabel rincian.`);
   const columns = headerColumns(grid.rows[at]!, at + 1, KLASTER_HEADER);
 
   const rows: KlasterRow[] = [];
-  for (let index = at + 1; index < detailAt; index++) {
-    const line = lineOf(grid.rows[index]);
+  let ended = false;
+  for (let index = at + 1; index < headerIndex; index++) {
     const cells = cellsUnder(grid.rows[index], columns);
-    if (cells === null || (line.length === 1 && line[0]!.kind === "text")) break;
-    rows.push({ sheetRow: index + 1, cells });
+    if (cells === null) continue;
+    if (isTitleLine(lineOf(grid.rows[index]))) {
+      ended = true;
+    } else if (ended) {
+      fail(
+        `Baris ${index + 1}: baris di antara tabel Klaster dan kepala tabel rincian harus judul bagian saja.`,
+      );
+    } else {
+      rows.push({ sheetRow: index + 1, cells });
+    }
   }
   const above = lineOf(grid.rows[at - 1]);
-  const title = above.length === 1 && above[0]!.kind === "text" ? above : null;
+  const title = isTitleLine(above) ? above : null;
 
   return {
     tab: { ...detail.tab, klaster: { title, rows } },
@@ -197,9 +216,11 @@ export function readBlokB(grid: SheetGrid): { tab: BlokTab; rowCount: number } {
 }
 
 /**
- * The detail table under the one detail header: the Blok header row, then every row classified.
+ * The detail table under the one detail header: the Blok header row, then every row classified, and
+ * the header's own row (zero-based).
  *
- * **With `kelompok`** (Blok B and D), three more kinds of row, on top of the generic ones:
+ * **For a Kelompok tab** — `kelompokBlok` its letter, Blok B or D — three more kinds of row, on top of
+ * the generic ones:
  *
  * - **a Kelompok row** — `Kode` `K<n>-G<nn>`. The rows after it are its own until the next Kelompok,
  *   or until a Budget Line coded for the Blok itself;
@@ -210,20 +231,24 @@ export function readBlokB(grid: SheetGrid): { tab: BlokTab; rowCount: number } {
  *   its Kelompok fails the tab.
  *
  * **A Kelompok ends at a Budget Line coded for the Blok itself**: `<letter>.<name>` for the tab's own
- * Blok letter, `<name>` not a Kelompok's `G<n>` — Blok D's `D.Expo`, after its last Kelompok. Such a
+ * letter, `<name>` not a Kelompok's `G<n>` — Blok D's `D.Expo`, after its last Kelompok. Such a
  * line sits directly under the Blok, and the rows after it follow the generic rules until the next
  * Kelompok. Every other Budget Line inside a Kelompok — `1.2`, `AB.1`, `D.G1.2`, or one with no
  * `Kode` — is that Kelompok's, even where its code names another Kelompok's lines.
  */
-function readDetail(grid: SheetGrid, kelompok: boolean): { tab: BlokTab; rowCount: number } {
+function readDetail(
+  grid: SheetGrid,
+  kelompokBlok: "B" | "D" | null,
+): Read & { headerIndex: number } {
   const headerIndex = onlyHeader(grid, HEADER, "kepala tabel");
   const columns = headerColumns(grid.rows[headerIndex]!, headerIndex + 1, HEADER);
 
+  /** A Budget Line coded for the Blok itself, which ends a Kelompok. */
+  const ownLine = kelompokBlok && new RegExp(`^${kelompokBlok}\\.(?!G\\d+(\\.|$))`);
   let header: BlokRow | null = null;
-  let ownLine: RegExp | null = null;
   const entries: BlokEntry[] = [];
   /** The Kelompok the rows belong to, or `null` outside any. */
-  let group: Kelompok | null = null;
+  let kelompok: Kelompok | null = null;
   /** The latest Budget Line: an Expenditure whose `Kode` is its own or extends it belongs to it. */
   let line: BudgetLine | null = null;
   /** Whether the latest Expenditure fell directly under the Blok, taking blank-`Kode` ones after it. */
@@ -244,20 +269,18 @@ function readDetail(grid: SheetGrid, kelompok: boolean): { tab: BlokTab; rowCoun
         );
       }
       header = row;
-      const letter = /^Blok\s+([A-Za-z]+)/.exec(kode)?.[1];
-      ownLine = letter ? new RegExp(`^${letter}\\.(?!G\\d+(\\.|$))`) : null;
       continue;
     }
 
     const uraian = row.cells.Uraian?.kind === "text" ? row.cells.Uraian.text.trim() : "";
     const isLine = LINE_FIGURES.some((column) => row.cells[column] !== null);
 
-    if (kelompok && KELOMPOK_KODE.test(kode)) {
-      group = { row, lines: [] };
+    if (ownLine && KELOMPOK_KODE.test(kode)) {
+      kelompok = { row, lines: [] };
       line = null;
       loose = false;
-      entries.push({ kind: "kelompok", kelompok: group });
-    } else if (kelompok && kode === "" && uraian.startsWith("Luring ")) {
+      entries.push({ kind: "kelompok", kelompok });
+    } else if (ownLine && kode === "" && uraian.startsWith("Luring ")) {
       if (line === null) {
         fail(`Baris ${row.sheetRow}: baris Luring tanpa Budget Line di atasnya.`);
       }
@@ -265,13 +288,13 @@ function readDetail(grid: SheetGrid, kelompok: boolean): { tab: BlokTab; rowCoun
     } else if (isLine) {
       line = { row, luring: [], expenditures: [] };
       loose = false;
-      if (group !== null && !ownLine?.test(kode)) {
-        group.lines.push(line);
+      if (kelompok !== null && !ownLine!.test(kode)) {
+        kelompok.lines.push(line);
       } else {
-        group = null;
+        kelompok = null;
         entries.push({ kind: "line", line });
       }
-    } else if (row.cells.Nilai !== null && group !== null) {
+    } else if (row.cells.Nilai !== null && kelompok !== null) {
       if (line === null) {
         fail(`Baris ${row.sheetRow}: pengeluaran di bawah Kelompok tanpa Budget Line di atasnya.`);
       }
@@ -296,5 +319,5 @@ function readDetail(grid: SheetGrid, kelompok: boolean): { tab: BlokTab; rowCoun
   }
 
   if (header === null) fail(`Tidak ada baris Blok di bawah kepala tabel baris ${headerIndex + 1}.`);
-  return { tab: { header: header!, entries, klaster: null }, rowCount };
+  return { tab: { header: header!, entries, klaster: null }, rowCount, headerIndex };
 }

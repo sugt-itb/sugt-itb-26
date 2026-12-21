@@ -313,7 +313,33 @@ describe("Blok B", () => {
     expect(read["blok-d"].ok && read["blok-a"].ok).toBe(true);
   });
 
+  it("keeps the rows after a blank row in the Klaster table, and ends it at a section title", async () => {
+    const rows = blokBRows();
+    rows.splice(6, 0, null); // a blank row before TOTAL
+    rows.splice(8, 1); // and none between TOTAL and the section title
+
+    const { tab } = await tabOf("blok-b", { B: blokBSheet(rows) });
+
+    expect(tab.klaster?.rows.map((row) => row.sheetRow)).toEqual([5, 6, 8]);
+    expect(tab.klaster?.rows.at(-1)!.cells.Klaster).toEqual(text("TOTAL"));
+  });
+
   it.each([
+    [
+      "a row between the Klaster table's section title and the detail header",
+      (rows: (XlsxCell[] | null)[]) => {
+        rows.splice(9, 0, ["K3", "Wilayah Lain", 1, 1, 100_000]);
+      },
+      "Baris 10: baris di antara tabel Klaster dan kepala tabel rincian harus judul bagian saja.",
+    ],
+    [
+      "a Klaster header below the detail header",
+      (rows: (XlsxCell[] | null)[]) => {
+        const [header] = rows.splice(3, 1);
+        rows.push(header!);
+      },
+      "Baris 24: tabel Klaster harus di atas kepala tabel rincian.",
+    ],
     [
       "a Luring sub-row with no Budget Line above it",
       (rows: (XlsxCell[] | null)[]) => {
@@ -356,6 +382,15 @@ describe("Blok D", () => {
       { line: 12, expenditures: [13, 14] },
     ]);
     expect(rowCount).toBe(12);
+  });
+
+  it("ends a Kelompok at a line coded for Blok D itself, whatever the Blok row's Kode says", async () => {
+    const rows = blokDRows();
+    rows[1]![0] = "Blok D (lihat Blok B)";
+
+    const { tab } = await tabOf("blok-d", { D: blokDSheet(rows) });
+
+    expect(tab.entries.at(-1)).toMatchObject({ kind: "line", line: { row: { sheetRow: 12 } } });
   });
 
   it("keeps an uncoded line's figures, a Status-only line, and a Kelompok's label as written", async () => {

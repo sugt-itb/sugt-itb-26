@@ -5,6 +5,7 @@ import {
   headerRows,
   type SheetCell,
   type SheetGrid,
+  type SheetRow,
   tableHeader,
   textOf,
 } from "./sheet";
@@ -41,7 +42,7 @@ export const REKAP_COLUMNS = [
 export type RekapColumn = (typeof REKAP_COLUMNS)[number];
 
 /** One row of a Rekap table: its number in the sheet, and its cell under each column. */
-export type RekapRow = { sheetRow: number; cells: Record<RekapColumn, SheetCell | null> };
+export type RekapRow = SheetRow<RekapColumn>;
 
 /** One table: its title line's cells, and its rows in sheet order. */
 export type RekapTable = { title: SheetCell[]; rows: RekapRow[] };

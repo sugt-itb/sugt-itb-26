@@ -8,7 +8,7 @@ import {
 } from "-/lib/xlsx-parts";
 import { type CellValue, readSheet } from "read-excel-file/node";
 
-import { type BlokTab, readBlok, readBlokB, readKelompokBlok } from "./blok";
+import { type BlokTab, readBlok, readBlokB, readBlokD } from "./blok";
 import { type RekapTab, readRekap } from "./rekap";
 import {
   fail,
@@ -43,16 +43,18 @@ import { type BlokSlug, LPJ_TABS, lpjTab, type LpjTabSlug } from "./tabs";
 /** Every tab of `LPJ_TABS`, by slug. */
 export type LpjWorkbook = { rekap: TabResult<RekapTab> } & Record<BlokSlug, TabResult<BlokTab>>;
 
-/** Each tab's reader: Rekap's, the Klaster-and-Kelompok one for Blok B, the Kelompok one for D. */
-const READERS = {
+type Reader<T> = (grid: SheetGrid) => { tab: T; rowCount: number };
+
+/** Each tab's reader, typed by what {@link LpjWorkbook} holds for it: Blok B's and D's add Kelompoks. */
+const READERS: { rekap: Reader<RekapTab> } & Record<BlokSlug, Reader<BlokTab>> = {
   rekap: readRekap,
   "blok-a": readBlok,
   "blok-b": readBlokB,
   "blok-c": readBlok,
-  "blok-d": readKelompokBlok,
+  "blok-d": readBlokD,
   "blok-e": readBlok,
   "blok-f": readBlok,
-} as const satisfies Record<LpjTabSlug, (grid: SheetGrid) => { tab: unknown; rowCount: number }>;
+};
 
 /** The read: each tab's own result, or a failure to fetch or open the workbook at all. */
 export type LpjWorkbookResult = { ok: true; workbook: LpjWorkbook } | TabFailure;
@@ -151,7 +153,7 @@ export async function readLpjWorkbook(bytes: Uint8Array): Promise<LpjWorkbookRes
 
   /** The tab read by its reader, or its failure; typed per slug by {@link LpjWorkbook}. */
   async function tab(slug: LpjTabSlug): Promise<TabResult<unknown>> {
-    const read: (grid: SheetGrid) => { tab: unknown; rowCount: number } = READERS[slug];
+    const read: Reader<unknown> = READERS[slug];
     try {
       return { ok: true as const, ...read(await gridOf(slug)) };
     } catch (error) {

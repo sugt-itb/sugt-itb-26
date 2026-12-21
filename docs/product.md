@@ -1354,8 +1354,10 @@ workbook, are read-only, are not a trip's Uang Perjalanan Terpakai, and when the
   - Blok B runs to thousands of rows, so a Kelompok's rows are drawn only while it is open; they
     are already in the page, so opening one loads nothing.
 
-  A missing Klaster header fails Blok B alone. So does, in either tab, a Luring row or an
-  Expenditure with no Budget Line above it in its Kelompok, or a row that is none of these kinds.
+  A missing Klaster header fails Blok B alone, as does anything but a section title between the
+  Klaster table and the detail header. So does, in either tab, a Luring row or an Expenditure with no
+  Budget Line above it in its Kelompok, or a row that is none of these kinds. A Kelompok with no
+  Budget Lines still opens, to its full Uraian.
 
 - **Shown as written, never checked.** The workbook does not reconcile with itself, and the page
   does not try: no total is recomputed or compared, and labels and Finance's own text appear exactly
