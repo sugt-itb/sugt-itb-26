@@ -42,11 +42,11 @@ export const maxDuration = 60;
 
 /**
  * **Pengaturan** (#372) — Administrator only. It holds three cards: the company Google Drive that
- * transaction evidence is stored in (ADR-0040), the spreadsheet tab `/keuangan` reads (#571,
- * ADR-0064), and the online Sessions' Materi list, to rename or delete (#594).
+ * transaction evidence is stored in (ADR-0040), the LPJ workbook `/keuangan` reads (#571, #600,
+ * ADR-0066), and the online Sessions' Materi list, to rename or delete (#594).
  *
  * Anyone else, a Pimpinan included, gets `forbidden()` and the 403. That is the page's gate; the
- * connect action, the callback, the Block B source's save action and the Materi actions each re-check Administrator themselves, because a layout or page
+ * connect action, the callback, the Keuangan source's save action and the Materi actions each re-check Administrator themselves, because a layout or page
  * does not run before a Server Action or a Route Handler. The sidebar hides the link from the same
  * people, so the 403 is only ever reached by a direct URL.
  */
@@ -205,8 +205,8 @@ function DriveCard({
 }
 
 /**
- * **The Block B source for `/keuangan`** (#571): which tab of a prepared copy of Finance's
- * spreadsheet the page reads. It shows the current source — its address, a link opening in a new
+ * **The Keuangan source for `/keuangan`** (#571, #600): which link-shared copy of Finance's LPJ
+ * workbook the page reads. It shows the current source — its address, a link opening in a new
  * tab, and when and by whom it was set — or **Belum diatur**. This card is the only place the address
  * appears; `/keuangan` never shows it. A new address replaces the old one, and there is no remove.
  */
@@ -219,8 +219,8 @@ function KeuanganCard({ source }: { source: KeuanganSourceCard | null }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-4 text-sm">
         <p className="text-muted-foreground">
-          Tab Blok B dari salinan spreadsheet Keuangan yang dibaca halaman Keuangan. Tempel alamat
-          tab itu dari browser; alamat disimpan hanya bila seluruh tab terbaca.
+          Salinan workbook LPJ Keuangan yang dibaca halaman Keuangan. Tempel alamat workbook itu
+          dari browser; alamat disimpan hanya bila workbook dan setiap tab yang dibaca terbaca.
         </p>
         {source && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">

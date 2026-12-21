@@ -13,9 +13,9 @@
  *   return gets a leading `'`, so a spreadsheet shows it as text instead of running it. A **number**
  *   cell is written as its plain digits and never touched, so an amount stays a number in the sheet.
  *
- * The **reader**, {@link parseCsv}, is shared by the two link-shared Google Sheets read through their
- * CSV export (ADR-0033): `/kalender`'s schedule (`jadwal-sheet.ts`) and `/keuangan`'s Block B tab
- * (`keuangan-sheet.ts`, #548).
+ * The **reader**, {@link parseCsv}, reads the link-shared Google Sheet `/kalender` takes through its
+ * CSV export (ADR-0033): the schedule (`jadwal-sheet.ts`). `/keuangan` read its Block B tab the same
+ * way until it moved to the LPJ workbook's `.xlsx` export (#600, ADR-0066).
  */
 
 /** One cell: text, guarded; or a number, written as its digits. */

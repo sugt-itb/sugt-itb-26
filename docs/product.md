@@ -1261,7 +1261,7 @@ says only an Administrator reads the roster, adds people and deactivates them.
 - **Akses** is a column of Grants. Each active Staff row has a searchable multi-select of the six
   Grants, held ones as chips; adding or removing a chip assigns or revokes at once. Each option carries a line saying what it gates — Administrator "semua akses", Perjadin Editor "merencanakan dan menulis setiap Perjadin, serta membuka Pendamping Lain", Daring Editor "Sesi
   daring, Pretest dan Posttest", Dashboard Editor "termasuk Dashboard Viewer", Dashboard Viewer "membaca
-  Dashboard", Keuangan "membaca anggaran Blok B di Keuangan". Only Grants actually held are chips: choosing Dashboard Editor shows Dashboard Editor
+  Dashboard", Keuangan "membaca LPJ di Keuangan". Only Grants actually held are chips: choosing Dashboard Editor shows Dashboard Editor
   alone. A Pimpinan or deactivated row shows "—".
 - **After a Perjadin Editor or Administrator Grant is assigned or revoked**, the row says once:
   "Akses edit folder unggah Foto & Video diperbarui lewat Periksa koneksi, atau saat Foto & Video
@@ -1287,55 +1287,68 @@ The founding Staff rows are seeded, because nothing else can be: without a Perso
 can sign in to reach this screen. See
 [ADR-0013](./adr/0013-people-are-added-in-the-tool-and-their-role-is-write-once.md).
 
-### Keuangan — the Block B budget, from Finance's spreadsheet
+### Keuangan — Finance's LPJ workbook
 
 `/keuangan` ([#550](https://github.com/sugt-itb/sugt-itb-26/issues/550),
-[ADR-0064](./adr/0064-keuangan-displays-the-block-b-tab-of-finances-spreadsheet.md)) shows how Block
-B's budget (_Pembelajaran Luring_) stands per Kelompok, read live from the Block B tab of a prepared
-copy of Finance's spreadsheet. **It is read-only**: no forms, no export, no link to the spreadsheet,
-and nothing on it is entered in the app. Finance keeps working in the sheet. Its figures are not a
+[#600](https://github.com/sugt-itb/sugt-itb-26/issues/600),
+[ADR-0066](./adr/0066-keuangan-reads-finances-lpj-workbook-as-xlsx.md)) shows Finance's **LPJ
+workbook**, read live from a link-shared copy of it: its Rekap tab and one tab per **Blok** (A–F) of
+the programme budget. **It is read-only**: no forms, no export, no link to the spreadsheet, and
+nothing on it is entered in the app. Finance keeps working in their sheet. Its figures are not a
 trip's Uang Perjalanan Terpakai, and the two can differ.
 
 **Who sees it:** a Staff Person holding **Keuangan**, an **Administrator**, or a **Pimpinan**, in the
 sidebar right after Pendamping and at `/keuangan`. Anyone else gets the 403, and neither the stored
-source nor the sheet is read for them.
+source nor the workbook is read for them.
 
-The page is titled **Blok B — Pembelajaran Luring**, with one line under it saying the figures come
-from Finance's spreadsheet, are read-only, and when the source was set (`Sumber diatur 4 Nov 2026`),
-since each copy is a snapshot. It does not say who set it.
+The page is titled **Keuangan**, with one line under it saying the figures come from Finance's LPJ
+workbook, are read-only, are not a trip's Uang Perjalanan Terpakai, and when the source was set
+(`Sumber diatur 4 Nov 2026`), since each copy is a snapshot. It does not say who set it.
 
-- **The summary** is one row per Kelompok, in sheet order — its first line, Alokasi, Realisasi and
-  Sisa — and a **Total** row. Alokasi counts new money only; carried balances are not added again.
-- **Opening a Kelompok** expands it in place, with no further loading: its full text with its
-  Schools, then its rows — **Tanggal**, **Kegiatan**, **Link**, **Alokasi**, **Realisasi** and
-  **Sisa** — with the sheet's own values. Text is shown exactly as the sheet has it. A row whose own
-  Kegiatan is empty shows it blank rather than repeating the line above.
-- **Tanggal** is `12 Okt 2026`, `Okt 2026` for a row with no day, and blank for a row with none.
+- **The tab strip** is **Rekap · Blok A · Blok B · Blok C · Blok D · Blok E · Blok F**. The tab is in
+  the URL (`?tab=blok-a` …), so a tab can be linked; Rekap is the default, and any value the page
+  does not know opens Rekap. On a phone the strip scrolls sideways.
+- **Rekap** shows the tab's as-of line (`Realisasi 18 Nov 2026`), then its two tables, each under its
+  title: the first, with a row per Blok, Blok B's Klaster rows, `TOTAL` and the remainder row, and
+  then **Milestones 100%**. Both have the columns **Blok**, **Uraian**, **Pagu RAB**, **Realisasi**,
+  **Sisa**, **Serapan** and **Sumber**, and every row is shown as written, in sheet order, blank cells
+  blank.
+- **The Blok tabs** say `Tab Blok A belum tersedia.` until
+  [#601](https://github.com/sugt-itb/sugt-itb-26/issues/601) and
+  [#602](https://github.com/sugt-itb/sugt-itb-26/issues/602) land.
+- **Shown as written, never checked.** The workbook does not reconcile with itself, and the page
+  does not try: no total is recomputed or compared, and labels and Finance's own text appear exactly
+  as in the sheet. A money, percentage or date cell holding text — an error value such as `#REF!`, a
+  formula written as text, a note — shows that text.
 - **Money** is shown to the rupiah. A **negative Sisa** is in the destructive colour.
-- **Link** opens the receipt in a new tab where the sheet has a URL for it; a label with none, such
-  as `Bluebird`, is plain text.
+- **Serapan** is a percentage with one decimal, the Indonesian way: `80,4%`.
+- **A date cell** is `18 Nov 2026`; a date written as text is shown as written.
+- **A cell with a hyperlink** opens it in a new tab.
 - On a phone each table scrolls sideways in its own box, not the page.
 
-**With no source set**, the page says `Sumber data keuangan belum diatur.` and shows no table. An
+**With no source set**, the page says `Sumber data keuangan belum diatur.` and shows no tabs. An
 Administrator also gets a link to `/pengaturan`; nobody else does.
 
-**When the sheet cannot be read** — the copy is no longer link-shared, its layout moved, a total
-does not match — the page shows `Gagal memuat data keuangan dari spreadsheet` and no figures at
-all, never part of them. The specific reason is shown on `/pengaturan`, not here.
+**When the workbook cannot be read** — the copy is no longer link-shared, the export fails, the file
+does not open — the page shows `Gagal memuat data keuangan dari spreadsheet` once, and no tabs.
+**When one tab has drifted** — it is missing, or a header it needs is missing or written twice — that
+tab shows the same sentence and nothing of it, never part of it, while the other tabs still open.
+The specific reason is shown on `/pengaturan`, not here.
 
 **The source is set on `/pengaturan`** ([#571](https://github.com/sugt-itb/sugt-itb-26/issues/571)):
-an Administrator pastes the Block B tab's address. It is saved only if the whole tab reads and
-parses; otherwise the card says why, naming the row or column, and the previous source stays. After
-saving, the card shows the number of Kelompok and the grand total Realisasi, to check against the
-sheet's own total row. The address and who set it are shown there only. Preparing the copy is
-[#547](https://github.com/sugt-itb/sugt-itb-26/issues/547).
+an Administrator pastes the LPJ workbook's address. A `gid` in it is ignored, since tabs are found by
+name. It is saved only if the workbook opens and every tab the page reads reads cleanly; otherwise
+the card says why, naming the tab and the row or column, and the previous source stays. After saving,
+the card lists each tab it read and its rows (`Tersimpan. Tab terbaca: Rekap Blok A-B-E (7 baris).`).
+The address and who set it are shown there only. Setting the LPJ copy is
+[#603](https://github.com/sugt-itb/sugt-itb-26/issues/603).
 
 ### Pengaturan — the company Google Drive
 
 **Only an Administrator sees Pengaturan**, in the sidebar and at `/pengaturan`. Anyone else,
 Pimpinan included, gets the 403. It holds three cards: **Google Drive**, below; under it
-**Sumber data Keuangan**, the Block B tab `/keuangan` reads (#571; see
-[Keuangan](#keuangan--the-block-b-budget-from-finances-spreadsheet)); and last
+**Sumber data Keuangan**, the LPJ workbook `/keuangan` reads (#571, #600; see
+[Keuangan](#keuangan--finances-lpj-workbook)); and last
 **Materi Sesi Daring**, the online Sessions' Materi list (#594; see
 [Materi Sesi Daring](#materi-sesi-daring--renaming-and-deleting-materi)).
 

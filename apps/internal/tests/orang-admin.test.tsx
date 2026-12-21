@@ -155,7 +155,7 @@ describe("the Grant picker's options and lock", () => {
       ["Daring Editor", "Sesi daring, Pretest dan Posttest"],
       ["Dashboard Editor", "termasuk Dashboard Viewer"],
       ["Dashboard Viewer", "membaca Dashboard"],
-      ["Keuangan", "membaca anggaran Blok B di Keuangan"],
+      ["Keuangan", "membaca LPJ di Keuangan"],
     ]);
   });
 
