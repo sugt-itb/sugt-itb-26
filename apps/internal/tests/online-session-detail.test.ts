@@ -103,6 +103,7 @@ function editInput(schoolId: string, overrides: Record<string, unknown> = {}) {
     endsAt: "15:00",
     pengajarSiswaName: "Ani Wijaya",
     pengajarGtkMsName: "Budi Hartono",
+    materialId: null,
     ...overrides,
   };
 }

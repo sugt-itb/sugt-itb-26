@@ -480,15 +480,32 @@ GTK-MS, so the form asks for exactly those two names, both required — not a va
 There is no separate "mark delivered" step and no who-taught prompt: the Session is recorded
 delivered with its two Narasumber in one act.
 
+**It may say what was taught: its Materi** ([#593](https://github.com/sugt-itb/sugt-itb-26/issues/593)).
+The **Session Material**, shown as _Materi_, is optional and picked from one list shared by every
+School. The record form and the Ubah Sesi dialog have the same searchable dropdown:
+
+- With nothing picked it reads **Tanpa materi**, and the clear button returns it there.
+- It lists every Materi by name. Typing narrows the list.
+- When the typed text matches no Materi (ignoring case and surrounding spaces), the last item is
+  **Tambah materi "…"**. Picking it adds that Materi and selects it straight away. If it turns out to
+  exist already, in another case or because a colleague added it first, the existing one is selected
+  and no second one is made.
+- A Materi added this way stays in the list even if the form is then cancelled. Removing unused
+  ones is an Administrator's job on `/pengaturan`
+  ([#594](https://github.com/sugt-itb/sugt-itb-26/issues/594)).
+
+Only a Daring Editor or an Administrator sees the dropdown. Everyone signed in, a Pimpinan included,
+sees the **Materi** row on the detail page, with "—" when none is set.
+
 **Correcting an online Session is an edit; removing one is a delete.** Its fields — School, date,
-times and the two Narasumber — are editable from its detail page, and a Session recorded in error is
+times, the two Narasumber and the Materi — are editable from its detail page, and a Session recorded in error is
 **hard-deleted** behind a confirm dialog rather than cancelled. (Cancellation, with a required
 reason, remains for offline Sessions, and only while one is still arranged — a Session that was
 delivered and then went wrong is a correction, not a cancellation.)
 
 **The Sesi daring list is a table** ([#344](https://github.com/sugt-itb/sugt-itb-26/issues/344)),
 built from the same pieces as the Perjadin list: Sekolah, Tanggal, Jam Mulai (WIB), Jam Selesai
-(WIB) — "—" when none was recorded — and Status. Only Tanggal sorts, newest first; same-day Sessions
+(WIB) — "—" when none was recorded — Materi ("—" when none is set) and Status. Only Tanggal sorts, newest first; same-day Sessions
 follow their start time the same way. The header stays in view, a row opens its Session, and the
 search box above narrows it by School.
 
@@ -1316,9 +1333,11 @@ sheet's own total row. The address and who set it are shown there only. Preparin
 ### Pengaturan — the company Google Drive
 
 **Only an Administrator sees Pengaturan**, in the sidebar and at `/pengaturan`. Anyone else,
-Pimpinan included, gets the 403. It holds two cards: **Google Drive**, below, and under it
+Pimpinan included, gets the 403. It holds three cards: **Google Drive**, below; under it
 **Sumber data Keuangan**, the Block B tab `/keuangan` reads (#571; see
-[Keuangan](#keuangan--the-block-b-budget-from-finances-spreadsheet)).
+[Keuangan](#keuangan--the-block-b-budget-from-finances-spreadsheet)); and last
+**Materi Sesi Daring**, the online Sessions' Materi list (#594; see
+[Materi Sesi Daring](#materi-sesi-daring--renaming-and-deleting-materi)).
 
 The **Google Drive** card is the company Google Drive that holds transaction evidence, Dokumen and Foto & Video, and serves Unggah bukti and the Foto & Video
 folders — Dokumen no longer uploads (ADR-0061), but the documents already recorded stay there and
@@ -1448,6 +1467,25 @@ Foto & Video folder not made yet cannot be made.
 **On the acquittal**, a line whose receipts are recorded but not yet in place in Drive shows a small
 "belum tersinkron" mark. Its tooltip reads "Bukti belum tersinkron ke Google Drive — Administrator
 dapat menyelesaikannya lewat Periksa koneksi." A line with no receipt never shows it.
+
+### Materi Sesi Daring — renaming and deleting Materi
+
+Daring Editors add a **Materi** from the online Session forms, so the list collects typos and Materi
+nobody ended up using. **The Materi Sesi Daring card on `/pengaturan` is where an Administrator
+cleans it up** ([#594](https://github.com/sugt-itb/sugt-itb-26/issues/594)). A Daring Editor can add
+a Materi but not rename or delete one.
+
+- **One row per Materi**, in name order, with how many Sessions use it: _Dipakai 3 Sesi daring_, or
+  _Belum dipakai_. With no Materi at all, the card says so.
+- **Ubah** opens a small dialog with the name. A rename changes the name on every Session that uses
+  the Materi, past ones included: it is a correction, not a new version. The new name is trimmed and
+  cannot be empty. A name another Materi already has, in any case, is refused with a sentence naming
+  that Materi. There is no merge.
+- **Hapus** is disabled while any Session uses the Materi, and the row's usage line says why. An
+  unused Materi is deleted permanently behind a confirm dialog. If a Session takes it while the
+  dialog is open, the delete is refused with the new count.
+
+Nothing here is written to the Log.
 
 ### Log — Administrator only
 

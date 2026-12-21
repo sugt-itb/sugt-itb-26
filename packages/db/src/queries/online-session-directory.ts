@@ -2,7 +2,7 @@ import type { SessionStatus } from "@sugt/domain";
 import { desc, eq } from "drizzle-orm";
 
 import { db } from "../client";
-import { session } from "../schema/delivery";
+import { session, sessionMaterial } from "../schema/delivery";
 import { school } from "../schema/reference";
 import type { Person } from "./caller";
 
@@ -36,6 +36,10 @@ export type DirectoryOnlineSession = {
    */
   endsAt: string | null;
   status: SessionStatus;
+  /** The Session's Materi (#592), or `null` when none is set. */
+  materialId: string | null;
+  /** That Materi's current name. `null` exactly when `materialId` is. */
+  materialName: string | null;
 };
 
 /**
@@ -52,17 +56,23 @@ export type DirectoryOnlineSession = {
  * of intent, and now the only thing that excludes them (there is no PIC-null side effect to lean on).
  */
 export async function onlineSessionDirectory(_caller: Person): Promise<DirectoryOnlineSession[]> {
-  return db
-    .select({
-      id: session.id,
-      schoolName: school.name,
-      heldOn: session.heldOn,
-      startsAt: session.startsAt,
-      endsAt: session.endsAt,
-      status: session.status,
-    })
-    .from(session)
-    .innerJoin(school, eq(school.id, session.schoolId))
-    .where(eq(session.mode, "online"))
-    .orderBy(desc(session.heldOn), desc(session.startsAt), desc(session.id));
+  return (
+    db
+      .select({
+        id: session.id,
+        schoolName: school.name,
+        heldOn: session.heldOn,
+        startsAt: session.startsAt,
+        endsAt: session.endsAt,
+        status: session.status,
+        materialId: session.materialId,
+        materialName: sessionMaterial.name,
+      })
+      .from(session)
+      .innerJoin(school, eq(school.id, session.schoolId))
+      // Left: a Session with no Materi must stay in the list.
+      .leftJoin(sessionMaterial, eq(sessionMaterial.id, session.materialId))
+      .where(eq(session.mode, "online"))
+      .orderBy(desc(session.heldOn), desc(session.startsAt), desc(session.id))
+  );
 }
