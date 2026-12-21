@@ -24,6 +24,9 @@ export type SheetCell = SheetValue & { link: string | null };
  */
 export type SheetGrid = { rows: (SheetCell | null)[][] };
 
+/** One row of a tab's table: its number in the sheet, and its cell under each column. */
+export type SheetRow<C extends string> = { sheetRow: number; cells: Record<C, SheetCell | null> };
+
 /** The sentence `/keuangan` shows on any failure; the specific reason is in `detail`. */
 export const KEUANGAN_SHEET_ERROR = "Gagal memuat data keuangan dari spreadsheet";
 

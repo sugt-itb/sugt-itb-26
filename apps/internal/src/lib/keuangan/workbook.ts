@@ -8,7 +8,7 @@ import {
 } from "-/lib/xlsx-parts";
 import { type CellValue, readSheet } from "read-excel-file/node";
 
-import { type BlokTab, readBlok } from "./blok";
+import { type BlokTab, readBlok, readBlokB, readBlokD } from "./blok";
 import { type RekapTab, readRekap } from "./rekap";
 import {
   fail,
@@ -20,7 +20,7 @@ import {
   TabError,
 } from "./sheet";
 import type { KeuanganSource } from "./source";
-import { lpjTab, type LpjTabSlug, READ_BLOK_TABS, type ReadBlokSlug } from "./tabs";
+import { type BlokSlug, LPJ_TABS, lpjTab, type LpjTabSlug } from "./tabs";
 
 /**
  * **The `/keuangan` reader: Finance's LPJ workbook, read as one `.xlsx` export** (#600, ADR-0066).
@@ -40,8 +40,21 @@ import { lpjTab, type LpjTabSlug, READ_BLOK_TABS, type ReadBlokSlug } from "./ta
  * `detail` for `/pengaturan`; nothing is ever partly read.
  */
 
-/** Each tab the app reads today, by slug: Rekap and {@link READ_BLOK_TABS}. */
-export type LpjWorkbook = { rekap: TabResult<RekapTab> } & Record<ReadBlokSlug, TabResult<BlokTab>>;
+/** Every tab of `LPJ_TABS`, by slug. */
+export type LpjWorkbook = { rekap: TabResult<RekapTab> } & Record<BlokSlug, TabResult<BlokTab>>;
+
+type Reader<T> = (grid: SheetGrid) => { tab: T; rowCount: number };
+
+/** Each tab's reader, typed by what {@link LpjWorkbook} holds for it: Blok B's and D's add Kelompoks. */
+const READERS: { rekap: Reader<RekapTab> } & Record<BlokSlug, Reader<BlokTab>> = {
+  rekap: readRekap,
+  "blok-a": readBlok,
+  "blok-b": readBlokB,
+  "blok-c": readBlok,
+  "blok-d": readBlokD,
+  "blok-e": readBlok,
+  "blok-f": readBlok,
+};
 
 /** The read: each tab's own result, or a failure to fetch or open the workbook at all. */
 export type LpjWorkbookResult = { ok: true; workbook: LpjWorkbook } | TabFailure;
@@ -138,7 +151,9 @@ export async function readLpjWorkbook(bytes: Uint8Array): Promise<LpjWorkbookRes
     return { rows };
   }
 
-  async function tab<T>(slug: LpjTabSlug, read: (grid: SheetGrid) => { tab: T; rowCount: number }) {
+  /** The tab read by its reader, or its failure; typed per slug by {@link LpjWorkbook}. */
+  async function tab(slug: LpjTabSlug): Promise<TabResult<unknown>> {
+    const read: Reader<unknown> = READERS[slug];
     try {
       return { ok: true as const, ...read(await gridOf(slug)) };
     } catch (error) {
@@ -147,14 +162,10 @@ export async function readLpjWorkbook(bytes: Uint8Array): Promise<LpjWorkbookRes
     }
   }
 
-  const [rekap, bloks] = await Promise.all([
-    tab("rekap", readRekap),
-    Promise.all(READ_BLOK_TABS.map(async (slug) => [slug, await tab(slug, readBlok)] as const)),
-  ]);
-  return {
-    ok: true,
-    workbook: { rekap, ...(Object.fromEntries(bloks) as Record<ReadBlokSlug, TabResult<BlokTab>>) },
-  };
+  const read = await Promise.all(
+    LPJ_TABS.map(async ({ slug }) => [slug, await tab(slug)] as const),
+  );
+  return { ok: true, workbook: Object.fromEntries(read) as LpjWorkbook };
 }
 
 /** How long the sheet has to answer before the read fails rather than holding the page open. */

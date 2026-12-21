@@ -1334,8 +1334,31 @@ workbook, are read-only, are not a trip's Uang Perjalanan Terpakai, and when the
   neither a Budget Line (a Pagu RAB, Realisasi, Sisa or Status) nor an Expenditure (a Nilai
   transaksi).
 
-- **Blok B and D** say `Tab Blok B belum tersedia.` until
-  [#602](https://github.com/sugt-itb/sugt-itb-26/issues/602) lands.
+- **Blok B and D** ([#602](https://github.com/sugt-itb/sugt-itb-26/issues/602)) add a **Kelompok**
+  level on top of that — the workbook's word for a Sub-Cluster, shown as written and linking nowhere:
+  - **Blok B** shows the summary, then its **Klaster table** under the sheet's own title
+    (`A. REKAP PER KLASTER`): **Klaster**, **Wilayah**, **Kelompok**, **Sekolah**, **Pagu RAB**,
+    **Realisasi**, **Sisa**, **Serapan** and **Kelompok ⚠**, a row per Klaster and `TOTAL`, as
+    written. Then its **Kelompok rows** (`K1-G03`), closed, each showing the first line of its
+    Uraian — the Kelompok's name — and its figures and Status. **Opening a Kelompok** shows its
+    Uraian in full, with its Schools, and its Budget Lines (`1.1` …, and shared-account `AB.1` …).
+    **Opening a line** shows its **Luring sub-rows** (`Luring 1 — Oktober 2026`, with their own
+    figures and Status), then its Expenditures, in sheet order. An Expenditure inside a Kelompok
+    belongs to the line above it whatever its Kode — one extending the line's, repeating it, or
+    carrying a sibling's number all stay with that line.
+  - **Blok D** is the same without the Klaster table. Its lines may be coded (`D.G1.2`) or uncoded,
+    and some carry only a Status and a Keterangan. A **line coded for the Blok itself** —
+    `D.<name>` where the name is not a Kelompok's `G<n>`, like `D.Expo` after the last Kelompok —
+    ends the Kelompok above it and stands directly under the Blok, in its sheet position, with its
+    own Expenditures.
+  - Blok B runs to thousands of rows, so a Kelompok's rows are drawn only while it is open; they
+    are already in the page, so opening one loads nothing.
+
+  A missing Klaster header fails Blok B alone, as does anything but a section title between the
+  Klaster table and the detail header. So does, in either tab, a Luring row or an Expenditure with no
+  Budget Line above it in its Kelompok, or a row that is none of these kinds. A Kelompok with no
+  Budget Lines still opens, to its full Uraian.
+
 - **Shown as written, never checked.** The workbook does not reconcile with itself, and the page
   does not try: no total is recomputed or compared, and labels and Finance's own text appear exactly
   as in the sheet. A money, percentage or date cell holding text — an error value such as `#REF!`, a
@@ -1359,7 +1382,7 @@ The specific reason is shown on `/pengaturan`, not here.
 an Administrator pastes the LPJ workbook's address. A `gid` in it is ignored, since tabs are found by
 name. It is saved only if the workbook opens and every tab the page reads reads cleanly; otherwise
 the card says why, naming the tab and the row or column, and the previous source stays. After saving,
-the card lists each tab it read and its rows (`Tersimpan. Tab terbaca: Rekap Blok A-B-E (7 baris), Blok A (40 baris), …`): Rekap and Blok A, C, E and F today.
+the card lists each tab it read and its rows (`Tersimpan. Tab terbaca: Rekap Blok A-B-E (7 baris), Blok A (40 baris), …`): Rekap and Blok A to F.
 The address and who set it are shown there only. Setting the LPJ copy is
 [#603](https://github.com/sugt-itb/sugt-itb-26/issues/603).
 

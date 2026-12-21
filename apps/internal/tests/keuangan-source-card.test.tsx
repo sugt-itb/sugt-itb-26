@@ -12,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { digestOf, FORBIDDEN } from "./support/drive";
 import { addPerson, resetDatabase, withGrant } from "./support/fixtures";
 import {
+  blokBRows,
+  blokBSheet,
   blokHeader,
   blokRows,
   blokSheet,
@@ -148,6 +150,18 @@ describe("saving the Keuangan source", () => {
       }),
       'Tab "Blok E": Baris 4: kolom "Status" tidak ada di kepala tabel.',
     ],
+    [
+      "Blok B's Klaster table has lost its header",
+      lpjWorkbook(undefined, {
+        B: blokBSheet(blokBRows().map((row, index) => (index === 3 ? null : row))),
+      }),
+      'Tab "Blok B": Tidak ada kepala tabel Klaster (Klaster | Wilayah | Kelompok | Sekolah | Pagu RAB | Realisasi | Sisa | Serapan | Kelompok ⚠).',
+    ],
+    [
+      "Blok D is missing",
+      lpjWorkbook(undefined, { D: null }),
+      'Tab "Blok D": Tab "Blok D" tidak ditemukan.',
+    ],
   ])("keeps the old source and names the tab and the reason when %s", async (_, body, detail) => {
     const admin = await staff("Staff", "ani@itb.ac.id", ["Administrator"]);
     vi.mocked(requirePerson).mockResolvedValue(admin);
@@ -194,7 +208,9 @@ describe("saving the Keuangan source", () => {
       tabs: [
         { sheet: "Rekap Blok A-B-E", rowCount: 7 },
         { sheet: "Blok A", rowCount: 10 },
+        { sheet: "Blok B", rowCount: 17 },
         { sheet: "Blok C", rowCount: 10 },
+        { sheet: "Blok D", rowCount: 12 },
         { sheet: "Blok E", rowCount: 10 },
         { sheet: "Blok F", rowCount: 10 },
       ],
