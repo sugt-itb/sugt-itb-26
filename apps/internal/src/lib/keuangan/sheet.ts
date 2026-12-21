@@ -47,3 +47,75 @@ export const fail = (detail: string): never => {
 /** A cell's text when it holds text, trimmed; empty otherwise. What headers are matched against. */
 export const textOf = (cell: SheetCell | null | undefined): string =>
   cell?.kind === "text" ? cell.text.trim() : "";
+
+/** A header cell's text: trimmed, with each run of whitespace made one space. */
+const headerTextOf = (cell: SheetCell | null | undefined): string =>
+  textOf(cell).replace(/\s+/g, " ");
+
+/**
+ * **A tab's table header, found by its text** (#600, #601): each column, every spelling a tab may head
+ * it with, and how many distinct columns a row must name to be taken for a header row — then checked
+ * in full by {@link headerColumns}. Built once per tab by {@link tableHeader}.
+ */
+export type TableHeader<C extends string> = {
+  columns: readonly C[];
+  spellings: Readonly<Record<C, readonly string[]>>;
+  candidate: number;
+  /** The column a header cell's text names, by any of its spellings. */
+  named: ReadonlyMap<string, C>;
+};
+
+export function tableHeader<C extends string>(
+  spellings: Readonly<Record<C, readonly string[]>>,
+  candidate: number,
+): TableHeader<C> {
+  const columns = Object.keys(spellings) as C[];
+  const named = new Map(
+    columns.flatMap((column) => spellings[column].map((text) => [text, column] as const)),
+  );
+  return { columns, spellings, candidate, named };
+}
+
+/** The rows, zero-based, that name at least `header.candidate` of its columns. */
+export const headerRows = <C extends string>(grid: SheetGrid, header: TableHeader<C>): number[] =>
+  grid.rows.flatMap((row, index) =>
+    new Set(row.map((cell) => header.named.get(headerTextOf(cell))).filter(Boolean)).size >=
+    header.candidate
+      ? [index]
+      : [],
+  );
+
+/** Each column's index in a header row, refusing one missing from it or written twice. */
+export function headerColumns<C extends string>(
+  row: (SheetCell | null)[],
+  sheetRow: number,
+  header: TableHeader<C>,
+): Record<C, number> {
+  const columns = {} as Record<C, number>;
+  for (const column of header.columns) {
+    const at = row.flatMap((cell, index) =>
+      header.named.get(headerTextOf(cell)) === column ? [index] : [],
+    );
+    const spelled = header.spellings[column].map((text) => `"${text}"`).join(" atau ");
+    if (at.length === 0) fail(`Baris ${sheetRow}: kolom ${spelled} tidak ada di kepala tabel.`);
+    if (at.length > 1) {
+      fail(`Baris ${sheetRow}: kolom ${spelled} muncul lebih dari sekali di kepala tabel.`);
+    }
+    columns[column] = at[0]!;
+  }
+  return columns;
+}
+
+/** One sheet row's cell under each column; `null` when every one of them is empty. */
+export function cellsUnder<C extends string>(
+  row: (SheetCell | null)[] | undefined,
+  columns: Record<C, number>,
+): Record<C, SheetCell | null> | null {
+  const cells = {} as Record<C, SheetCell | null>;
+  let any = false;
+  for (const column of Object.keys(columns) as C[]) {
+    cells[column] = row?.[columns[column]] ?? null;
+    any ||= cells[column] !== null;
+  }
+  return any ? cells : null;
+}

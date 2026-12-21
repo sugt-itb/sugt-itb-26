@@ -1,5 +1,5 @@
 import { formatWibDayIndonesian } from "-/lib/format-wib";
-import { type LpjTab, lpjTabOf } from "-/lib/keuangan/tabs";
+import { isReadBlok, type LpjTab, lpjTabOf } from "-/lib/keuangan/tabs";
 import { fetchLpjWorkbook, type LpjWorkbook } from "-/lib/keuangan/workbook";
 import { requirePerson } from "-/lib/person";
 import { canViewKeuangan, hasGrant, keuanganSourceForRead } from "@sugt/db/queries";
@@ -94,21 +94,15 @@ export default async function Page({ searchParams }: PageProps<"/keuangan">) {
 
 /** The chosen tab: its view, its failure, or — for a tab not read yet — a notice. */
 function TabContent({ tab, workbook }: { tab: LpjTab; workbook: LpjWorkbook }) {
-  switch (tab.slug) {
-    case "rekap": {
-      const rekap = workbook.rekap;
-      return rekap.ok ? <RekapView tab={rekap.tab} /> : <Failure error={rekap.error} />;
-    }
-    case "blok-a":
-    case "blok-c":
-    case "blok-e":
-    case "blok-f": {
-      const blok = workbook[tab.slug];
-      return blok.ok ? <BlokView tab={blok.tab} /> : <Failure error={blok.error} />;
-    }
-    default:
-      return <p className="text-sm text-muted-foreground">Tab {tab.label} belum tersedia.</p>;
+  if (tab.slug === "rekap") {
+    const rekap = workbook.rekap;
+    return rekap.ok ? <RekapView tab={rekap.tab} /> : <Failure error={rekap.error} />;
   }
+  if (isReadBlok(tab.slug)) {
+    const blok = workbook[tab.slug];
+    return blok.ok ? <BlokView tab={blok.tab} /> : <Failure error={blok.error} />;
+  }
+  return <p className="text-sm text-muted-foreground">Tab {tab.label} belum tersedia.</p>;
 }
 
 /** The generic failure sentence, for the page or for one tab. */

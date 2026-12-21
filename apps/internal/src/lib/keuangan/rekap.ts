@@ -1,4 +1,13 @@
-import { fail, type SheetCell, type SheetGrid, textOf } from "./sheet";
+import {
+  cellsUnder,
+  fail,
+  headerColumns,
+  headerRows,
+  type SheetCell,
+  type SheetGrid,
+  tableHeader,
+  textOf,
+} from "./sheet";
 
 /**
  * **The Rekap tab of the LPJ workbook (`Rekap Blok A-B-E`)** (#600). It holds, in order:
@@ -18,7 +27,7 @@ import { fail, type SheetCell, type SheetGrid, textOf } from "./sheet";
  * rows are found by their text, since the lines above the first one vary in number.
  */
 
-/** The seven columns of both tables, in the sheet's order. Matched against a header cell, trimmed. */
+/** The seven columns of both tables, in the sheet's order, each headed by its own name. */
 export const REKAP_COLUMNS = [
   "Blok",
   "Uraian",
@@ -46,22 +55,14 @@ export type RekapTab = {
 /** A row's non-empty cells, in column order: what a title, note or as-of line is. */
 const lineOf = (row: (SheetCell | null)[]) => row.filter((cell) => cell !== null);
 
-/** At least this many of the seven header texts make a row a header row, to be checked in full. */
-const HEADER_CANDIDATE = 3;
-
-/** Each column's index in a header row, refusing a column missing from it or written twice. */
-function headerColumns(row: (SheetCell | null)[], sheetRow: number): Record<RekapColumn, number> {
-  const columns = {} as Record<RekapColumn, number>;
-  for (const header of REKAP_COLUMNS) {
-    const at = row.flatMap((cell, column) => (textOf(cell) === header ? [column] : []));
-    if (at.length === 0) fail(`Baris ${sheetRow}: kolom "${header}" tidak ada di kepala tabel.`);
-    if (at.length > 1) {
-      fail(`Baris ${sheetRow}: kolom "${header}" muncul lebih dari sekali di kepala tabel.`);
-    }
-    columns[header] = at[0]!;
-  }
-  return columns;
-}
+/** Each column is headed by its own name; three of the seven make a row a header row. */
+const HEADER = tableHeader(
+  REKAP_COLUMNS.reduce(
+    (spellings, column) => ({ ...spellings, [column]: [column] }),
+    {} as Record<RekapColumn, readonly string[]>,
+  ),
+  3,
+);
 
 /** The rows from `from` up to (not including) `to`, zero-based, that hold anything under a column. */
 function tableRows(
@@ -72,24 +73,15 @@ function tableRows(
 ): RekapRow[] {
   const rows: RekapRow[] = [];
   for (let index = from; index < to; index++) {
-    const row = grid.rows[index] ?? [];
-    const cells = Object.fromEntries(
-      REKAP_COLUMNS.map((header) => [header, row[columns[header]] ?? null]),
-    ) as Record<RekapColumn, SheetCell | null>;
-    if (REKAP_COLUMNS.every((header) => cells[header] === null)) continue;
-    rows.push({ sheetRow: index + 1, cells });
+    const cells = cellsUnder(grid.rows[index], columns);
+    if (cells !== null) rows.push({ sheetRow: index + 1, cells });
   }
   return rows;
 }
 
 /** Read the Rekap tab's grid, or throw the drift that stops it. */
 export function readRekap(grid: SheetGrid): { tab: RekapTab; rowCount: number } {
-  const headers = grid.rows.flatMap((row, index) =>
-    REKAP_COLUMNS.filter((header) => row.some((cell) => textOf(cell) === header)).length >=
-    HEADER_CANDIDATE
-      ? [index]
-      : [],
-  );
+  const headers = headerRows(grid, HEADER);
   const expected = `kepala tabel (${REKAP_COLUMNS.join(" | ")})`;
   if (headers.length === 0) fail(`Tidak ada ${expected}.`);
   if (headers.length === 1) {
@@ -101,8 +93,8 @@ export function readRekap(grid: SheetGrid): { tab: RekapTab; rowCount: number } 
     );
   }
   const [first, second] = headers as [number, number];
-  const firstColumns = headerColumns(grid.rows[first]!, first + 1);
-  const secondColumns = headerColumns(grid.rows[second]!, second + 1);
+  const firstColumns = headerColumns(grid.rows[first]!, first + 1, HEADER);
+  const secondColumns = headerColumns(grid.rows[second]!, second + 1, HEADER);
 
   // The second table's title is the nearest non-empty row above its header: one text cell alone.
   let titleRow = second - 1;

@@ -13,7 +13,7 @@ import { cn } from "@sugt/ui/lib/utils";
 import { ChevronRight } from "lucide-react";
 import { Fragment, useState } from "react";
 
-import { CellContent, type ColumnKind, SheetTableCell } from "./sheet-cell";
+import { CellContent, type ColumnKind, isFigure, SheetTableCell } from "./sheet-cell";
 
 /** How each Blok column is formatted. */
 const KIND: Record<BlokColumn, ColumnKind> = {
@@ -28,21 +28,6 @@ const KIND: Record<BlokColumn, ColumnKind> = {
   Status: "status",
   Bukti: "text",
   Keterangan: "text",
-};
-
-/** What the screen calls each column; only Nilai transaksi and the evidence column are shortened. */
-const LABEL: Record<BlokColumn, string> = {
-  Kode: "Kode",
-  Uraian: "Uraian",
-  Tanggal: "Tanggal",
-  Sifat: "Sifat",
-  Nilai: "Nilai",
-  "Pagu RAB": "Pagu RAB",
-  Realisasi: "Realisasi",
-  Sisa: "Sisa",
-  Status: "Status",
-  Bukti: "Bukti",
-  Keterangan: "Keterangan",
 };
 
 /** A Budget Line's columns. Nilai is there for a line that carries one of its own (Blok F's `F.1`). */
@@ -103,12 +88,36 @@ export function BlokView({ tab }: { tab: BlokTab }) {
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
 
   return (
+    <BlokTable
+      tab={tab}
+      open={open}
+      onToggle={(sheetRow) => {
+        setOpen((current) => toggled(current, sheetRow));
+      }}
+    />
+  );
+}
+
+/**
+ * {@link BlokView} for a given set of open lines, by their sheet row: pressing a line's toggle calls
+ * `onToggle` with its row. Holds no state, so it renders the same for the same lines.
+ */
+export function BlokTable({
+  tab,
+  open,
+  onToggle,
+}: {
+  tab: BlokTab;
+  open: ReadonlySet<number>;
+  onToggle: (sheetRow: number) => void;
+}) {
+  return (
     <div className="flex flex-col gap-6">
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr_auto_1fr]">
         {SUMMARY_COLUMNS.map((column) => (
           <Fragment key={column}>
-            <dt className="text-muted-foreground">{LABEL[column]}</dt>
-            <dd className={cn("whitespace-pre-line", KIND[column] !== "text" && "tabular-nums")}>
+            <dt className="text-muted-foreground">{column}</dt>
+            <dd className={cn("whitespace-pre-line", isFigure(KIND[column]) && "tabular-nums")}>
               <CellContent
                 cell={tab.header.cells[column]}
                 kind={KIND[column]}
@@ -165,7 +174,7 @@ export function BlokView({ tab }: { tab: BlokTab }) {
                           aria-expanded={isOpen}
                           aria-controls={rowsId}
                           onClick={() => {
-                            setOpen((current) => toggled(current, row.sheetRow));
+                            onToggle(row.sheetRow);
                           }}
                           className="flex items-center gap-1.5 rounded-sm text-left font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
                         >
@@ -213,11 +222,8 @@ export function BlokView({ tab }: { tab: BlokTab }) {
 }
 
 function Head({ column }: { column: BlokColumn }) {
-  const kind = KIND[column];
   return (
-    <TableHead className={kind === "money" || kind === "sisa" ? "text-right" : undefined}>
-      {LABEL[column]}
-    </TableHead>
+    <TableHead className={isFigure(KIND[column]) ? "text-right" : undefined}>{column}</TableHead>
   );
 }
 

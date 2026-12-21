@@ -128,14 +128,15 @@ export function CellContent({
   );
 }
 
+/** Whether a column holds figures — money and percentages — which are right-aligned, in its header too. */
+export const isFigure = (kind: ColumnKind) => kind !== "text" && kind !== "status";
+
 /** A table cell: right-aligned figures for money and percentages, wrapped text for the rest. */
 export function SheetTableCell({ cell, kind }: { cell: SheetCell | null; kind: ColumnKind }) {
   return (
     <TableCell
       className={
-        kind === "text" || kind === "status"
-          ? "whitespace-pre-line"
-          : "text-right whitespace-nowrap tabular-nums"
+        isFigure(kind) ? "text-right whitespace-nowrap tabular-nums" : "whitespace-pre-line"
       }
     >
       <CellContent

@@ -1,4 +1,12 @@
-import { fail, type SheetCell, type SheetGrid } from "./sheet";
+import {
+  cellsUnder,
+  fail,
+  headerColumns,
+  headerRows,
+  type SheetCell,
+  type SheetGrid,
+  tableHeader,
+} from "./sheet";
 
 /**
  * **A Blok tab of the LPJ workbook** (#601): a Blok's header row, its **Budget Lines** and their
@@ -17,7 +25,8 @@ import { fail, type SheetCell, type SheetGrid } from "./sheet";
  * - **an Expenditure** — a row with a Nilai transaksi and none of those. It belongs to the Budget Line
  *   above it when its `Kode` is blank, equal to the line's, or extends it (`A.1.1` → `A.1.1.2`).
  *   Otherwise it sits **directly under the Blok**, in its place in sheet order, and so do the blank-
- *   `Kode` Expenditures that follow it, until the next Budget Line;
+ *   `Kode` Expenditures straight after it. One whose `Kode` is the line's or extends it still belongs
+ *   to that line, even after such a run;
  * - **a blank row**, skipped.
  *
  * Nothing is summed or compared: a Blok header that disagrees with its lines is shown as it is.
@@ -44,8 +53,6 @@ export const BLOK_COLUMNS = {
 
 export type BlokColumn = keyof typeof BLOK_COLUMNS;
 
-const COLUMNS = Object.keys(BLOK_COLUMNS) as BlokColumn[];
-
 /** The figures that make a row a Budget Line. */
 const LINE_FIGURES: readonly BlokColumn[] = ["Pagu RAB", "Realisasi", "Sisa", "Status"];
 
@@ -60,34 +67,8 @@ export type BlokEntry = { kind: "line"; line: BudgetLine } | { kind: "expenditur
 
 export type BlokTab = { header: BlokRow; entries: BlokEntry[] };
 
-/** The column a header cell's text names, by any of its spellings. */
-const SPELLINGS = new Map<string, BlokColumn>(
-  COLUMNS.flatMap((column) => BLOK_COLUMNS[column].map((text) => [text, column] as const)),
-);
-
-/** A header cell's text, trimmed with its runs of whitespace made one space. */
-const headerText = (cell: SheetCell | null | undefined) =>
-  cell?.kind === "text" ? cell.text.trim().replace(/\s+/g, " ") : "";
-
-/** At least this many recognised header texts make a row a header row, to be checked in full. */
-const HEADER_CANDIDATE = 4;
-
-/** Each column's index in the header row, refusing one missing or written twice. */
-function headerColumns(row: (SheetCell | null)[], sheetRow: number): Record<BlokColumn, number> {
-  const columns = {} as Record<BlokColumn, number>;
-  for (const column of COLUMNS) {
-    const at = row.flatMap((cell, index) =>
-      SPELLINGS.get(headerText(cell)) === column ? [index] : [],
-    );
-    const spellings = BLOK_COLUMNS[column].map((text) => `"${text}"`).join(" atau ");
-    if (at.length === 0) fail(`Baris ${sheetRow}: kolom ${spellings} tidak ada di kepala tabel.`);
-    if (at.length > 1) {
-      fail(`Baris ${sheetRow}: kolom ${spellings} muncul lebih dari sekali di kepala tabel.`);
-    }
-    columns[column] = at[0]!;
-  }
-  return columns;
-}
+/** At least four of its columns, by any spelling, make a row a header row. */
+const HEADER = tableHeader(BLOK_COLUMNS, 4);
 
 /** A `Kode` as text — Finance may type `1.1` as a number — trimmed; empty when blank. */
 function kodeOf(cell: SheetCell | null): string {
@@ -103,14 +84,11 @@ const belongsTo = (kode: string, lineKode: string) =>
 
 /** Read a Blok tab's grid, or throw the drift that stops it. */
 export function readBlok(grid: SheetGrid): { tab: BlokTab; rowCount: number } {
-  const headers = grid.rows.flatMap((row, index) =>
-    new Set(row.map((cell) => SPELLINGS.get(headerText(cell))).filter(Boolean)).size >=
-    HEADER_CANDIDATE
-      ? [index]
-      : [],
-  );
+  const headers = headerRows(grid, HEADER);
   if (headers.length === 0) {
-    fail(`Tidak ada kepala tabel (${COLUMNS.map((c) => BLOK_COLUMNS[c][0]).join(" | ")}).`);
+    fail(
+      `Tidak ada kepala tabel (${HEADER.columns.map((column) => BLOK_COLUMNS[column][0]).join(" | ")}).`,
+    );
   }
   if (headers.length > 1) {
     fail(
@@ -118,23 +96,20 @@ export function readBlok(grid: SheetGrid): { tab: BlokTab; rowCount: number } {
     );
   }
   const headerIndex = headers[0]!;
-  const columns = headerColumns(grid.rows[headerIndex]!, headerIndex + 1);
+  const columns = headerColumns(grid.rows[headerIndex]!, headerIndex + 1, HEADER);
 
   let header: BlokRow | null = null;
   const entries: BlokEntry[] = [];
-  /** The Budget Line Expenditures attach to, or `null` once one has fallen directly under the Blok. */
-  let current: BudgetLine | null = null;
+  /** The latest Budget Line: an Expenditure whose `Kode` is its own or extends it belongs to it. */
+  let line: BudgetLine | null = null;
+  /** Whether the latest Expenditure fell directly under the Blok, taking blank-`Kode` ones after it. */
+  let loose = false;
   let rowCount = 0;
 
   for (let index = headerIndex + 1; index < grid.rows.length; index++) {
-    const source = grid.rows[index] ?? [];
-    const row: BlokRow = {
-      sheetRow: index + 1,
-      cells: Object.fromEntries(
-        COLUMNS.map((column) => [column, source[columns[column]] ?? null]),
-      ) as Record<BlokColumn, SheetCell | null>,
-    };
-    if (COLUMNS.every((column) => row.cells[column] === null)) continue;
+    const cells = cellsUnder(grid.rows[index], columns);
+    if (cells === null) continue;
+    const row: BlokRow = { sheetRow: index + 1, cells };
     rowCount++;
 
     const kode = kodeOf(row.cells.Kode);
@@ -149,13 +124,19 @@ export function readBlok(grid: SheetGrid): { tab: BlokTab; rowCount: number } {
     }
 
     if (LINE_FIGURES.some((column) => row.cells[column] !== null)) {
-      current = { row, expenditures: [] };
-      entries.push({ kind: "line", line: current });
+      line = { row, expenditures: [] };
+      loose = false;
+      entries.push({ kind: "line", line });
     } else if (row.cells.Nilai !== null) {
-      if (current !== null && belongsTo(kode, kodeOf(current.row.cells.Kode))) {
-        current.expenditures.push(row);
+      if (
+        line !== null &&
+        !(loose && kode === "") &&
+        belongsTo(kode, kodeOf(line.row.cells.Kode))
+      ) {
+        line.expenditures.push(row);
+        loose = false;
       } else {
-        current = null;
+        loose = true;
         entries.push({ kind: "expenditure", row });
       }
     } else {

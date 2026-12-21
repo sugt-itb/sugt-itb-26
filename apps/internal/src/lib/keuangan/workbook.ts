@@ -20,7 +20,7 @@ import {
   TabError,
 } from "./sheet";
 import type { KeuanganSource } from "./source";
-import { lpjTab, type LpjTabSlug } from "./tabs";
+import { lpjTab, type LpjTabSlug, READ_BLOK_TABS, type ReadBlokSlug } from "./tabs";
 
 /**
  * **The `/keuangan` reader: Finance's LPJ workbook, read as one `.xlsx` export** (#600, ADR-0066).
@@ -40,14 +40,8 @@ import { lpjTab, type LpjTabSlug } from "./tabs";
  * `detail` for `/pengaturan`; nothing is ever partly read.
  */
 
-/** Each tab the app reads today, by slug. Blok B and D join when their reader lands (#602). */
-export type LpjWorkbook = {
-  rekap: TabResult<RekapTab>;
-  "blok-a": TabResult<BlokTab>;
-  "blok-c": TabResult<BlokTab>;
-  "blok-e": TabResult<BlokTab>;
-  "blok-f": TabResult<BlokTab>;
-};
+/** Each tab the app reads today, by slug: Rekap and {@link READ_BLOK_TABS}. */
+export type LpjWorkbook = { rekap: TabResult<RekapTab> } & Record<ReadBlokSlug, TabResult<BlokTab>>;
 
 /** The read: each tab's own result, or a failure to fetch or open the workbook at all. */
 export type LpjWorkbookResult = { ok: true; workbook: LpjWorkbook } | TabFailure;
@@ -153,16 +147,13 @@ export async function readLpjWorkbook(bytes: Uint8Array): Promise<LpjWorkbookRes
     }
   }
 
-  const [rekap, blokA, blokC, blokE, blokF] = await Promise.all([
+  const [rekap, bloks] = await Promise.all([
     tab("rekap", readRekap),
-    tab("blok-a", readBlok),
-    tab("blok-c", readBlok),
-    tab("blok-e", readBlok),
-    tab("blok-f", readBlok),
+    Promise.all(READ_BLOK_TABS.map(async (slug) => [slug, await tab(slug, readBlok)] as const)),
   ]);
   return {
     ok: true,
-    workbook: { rekap, "blok-a": blokA, "blok-c": blokC, "blok-e": blokE, "blok-f": blokF },
+    workbook: { rekap, ...(Object.fromEntries(bloks) as Record<ReadBlokSlug, TabResult<BlokTab>>) },
   };
 }
 

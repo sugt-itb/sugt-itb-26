@@ -163,6 +163,26 @@ describe("the Blok tabs", () => {
     expect(first?.kind === "line" && sheetRows(first.line.expenditures)).toEqual([7, 8, 9]);
   });
 
+  it("still attaches an Expenditure naming the last Budget Line's Kode after a run under the Blok", async () => {
+    const rows = blokRows("C", "link");
+    // Row 14 follows the loose C.13; with C.3's own Kode it belongs to C.3 (row 11) after all.
+    rows[13]![0] = "C.3.1";
+
+    const entries = (await blokC(rows)).entries;
+
+    expect(entries[2]?.kind === "line" && sheetRows(entries[2].line.expenditures)).toEqual([14]);
+    expect(entries.filter((entry) => entry.kind === "expenditure")).toHaveLength(1);
+  });
+
+  it("finds a header whose cells carry extra spaces or a line break", async () => {
+    const rows = blokRows("C", "link");
+    rows[3] = blokHeader("link").map((cell) =>
+      cell === "Link / nama file bukti" ? " Link /\nnama  file bukti " : cell,
+    );
+
+    expect((await blokC(rows)).header.sheetRow).toBe(5);
+  });
+
   it.each([
     [
       "a row that is neither a Budget Line nor an Expenditure",

@@ -1,3 +1,5 @@
+import { READ_BLOK_TABS, type ReadBlokSlug } from "-/lib/keuangan/tabs";
+
 import { type XlsxCell, type XlsxSheet, xlsx } from "./xlsx";
 
 /**
@@ -42,13 +44,15 @@ export function rekapRows(): (XlsxCell[] | null)[] {
 
 export const rekapSheet = (rows = rekapRows()): XlsxSheet => ({ name: "Rekap Blok A-B-E", rows });
 
-/** The Blok tabs the app reads, as the workbook has them: A and E spell their headers one way, C and F the other. */
-export const BLOK_SHEETS = (): Record<"A" | "C" | "E" | "F", XlsxSheet> => ({
-  A: blokSheet("A", "sifat"),
-  C: blokSheet("C", "link"),
-  E: blokSheet("E", "sifat"),
-  F: blokSheet("F", "link"),
-});
+/** The letter of each Blok tab the app reads (`READ_BLOK_TABS`). */
+export type BlokLetter = Uppercase<ReadBlokSlug extends `blok-${infer L}` ? L : never>;
+
+/** How each read Blok tab spells its headers, as the workbook has them: A and E one way, C and F the other. */
+const SPELLING: Record<BlokLetter, BlokSpelling> = { A: "sifat", C: "link", E: "sifat", F: "link" };
+
+const LETTERS = READ_BLOK_TABS.map(
+  (slug) => slug.slice("blok-".length).toUpperCase() as BlokLetter,
+);
 
 /**
  * The whole workbook: a hidden `Pagu RAB`, the Rekap tab as given, the Blok tabs (any replaced by
@@ -56,15 +60,15 @@ export const BLOK_SHEETS = (): Record<"A" | "C" | "E" | "F", XlsxSheet> => ({
  */
 export function lpjWorkbook(
   rekap: XlsxSheet | null = rekapSheet(),
-  blok: Partial<Record<"A" | "C" | "E" | "F", XlsxSheet | null>> = {},
+  blok: Partial<Record<BlokLetter, XlsxSheet | null>> = {},
 ): Uint8Array<ArrayBuffer> {
-  const sheets = { ...BLOK_SHEETS(), ...blok };
   return xlsx([
     { name: "Pagu RAB", hidden: true, rows: [["Pagu tersembunyi"]] },
     ...(rekap ? [rekap] : []),
-    ...(["A", "C", "E", "F"] as const).flatMap((letter) =>
-      sheets[letter] ? [sheets[letter]] : [],
-    ),
+    ...LETTERS.flatMap((letter) => {
+      const sheet = letter in blok ? blok[letter] : blokSheet(letter, SPELLING[letter]);
+      return sheet ? [sheet] : [];
+    }),
     { name: "Blok B", rows: [["Blok B — belum dibaca"]] },
     { name: "Blok D", rows: [["Blok D — belum dibaca"]] },
   ]);
@@ -73,6 +77,7 @@ export function lpjWorkbook(
 /** The Blok tabs' two spellings of the Sifat and evidence headers. */
 export type BlokSpelling = "sifat" | "link";
 
+/** A Blok tab's detail header row, the Sifat and evidence columns headed by `spelling`. */
 export function blokHeader(spelling: BlokSpelling): XlsxCell[] {
   return [
     "Kode",
@@ -246,6 +251,7 @@ export function blokRows(letter: string, spelling: BlokSpelling = "sifat"): (Xls
   ];
 }
 
+/** Blok `letter`'s tab, named as the workbook names it: {@link blokRows} unless `rows` are given. */
 export const blokSheet = (
   letter: string,
   spelling: BlokSpelling = "sifat",

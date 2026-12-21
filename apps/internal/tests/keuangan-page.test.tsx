@@ -1,10 +1,11 @@
-import { toggled } from "-/app/(app)/keuangan/blok-view";
+import { BlokTable, toggled } from "-/app/(app)/keuangan/blok-view";
 import Page from "-/app/(app)/keuangan/page";
 import { fetchLpjWorkbook, type LpjWorkbookResult, readLpjWorkbook } from "-/lib/keuangan/workbook";
 import { requirePerson } from "-/lib/person";
 import { db, schema } from "@sugt/db";
 import { keuanganSourceForRead, setKeuanganSource, type Person } from "@sugt/db/queries";
 import type { Grant, Role } from "@sugt/domain";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -446,6 +447,46 @@ describe("a Blok tab", () => {
 });
 
 describe("opening a Budget Line", () => {
+  async function blokC() {
+    const result = await readLpjWorkbook(lpjWorkbook());
+    if (!result.ok || !result.workbook["blok-c"].ok) throw new Error("Blok C should read");
+    return result.workbook["blok-c"].tab;
+  }
+
+  /** Every element `node` builds directly, through its children, without rendering components. */
+  function* elements(node: ReactNode): Generator<ReactElement<Record<string, unknown>>> {
+    if (Array.isArray(node)) for (const child of node) yield* elements(child);
+    else if (isValidElement<Record<string, unknown>>(node)) {
+      yield node;
+      yield* elements(node.props.children as ReactNode);
+    }
+  }
+
+  it("shows an open line's Expenditures and leaves the others hidden", async () => {
+    const html = renderToStaticMarkup(
+      <BlokTable
+        tab={await blokC()}
+        open={new Set([6])}
+        onToggle={() => {}}
+      />,
+    );
+
+    expect(html).toMatch(/aria-expanded="true" aria-controls="baris-6-pengeluaran"/);
+    expect(html).toMatch(/<tr[^>]*id="baris-6-pengeluaran"(?![^>]*hidden)[^>]*>/);
+  });
+
+  it("asks for a line to be opened by its sheet row when its toggle is pressed", async () => {
+    const onToggle = vi.fn();
+    const table = BlokTable({ tab: await blokC(), open: new Set(), onToggle });
+
+    const toggle = [...elements(table)].find(
+      (element) => element.props["aria-controls"] === "baris-6-pengeluaran",
+    );
+    (toggle?.props.onClick as () => void)();
+
+    expect(onToggle).toHaveBeenCalledWith(6);
+  });
+
   it("opens a closed one and closes an open one, leaving the others as they were", () => {
     const none = new Set<number>();
     const first = toggled(none, 6);
