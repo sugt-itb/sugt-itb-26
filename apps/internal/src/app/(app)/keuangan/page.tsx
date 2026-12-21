@@ -1,5 +1,5 @@
 import { formatWibDayIndonesian } from "-/lib/format-wib";
-import { isReadBlok, type LpjTab, lpjTabOf } from "-/lib/keuangan/tabs";
+import { type LpjTab, lpjTabOf } from "-/lib/keuangan/tabs";
 import { fetchLpjWorkbook, type LpjWorkbook } from "-/lib/keuangan/workbook";
 import { requirePerson } from "-/lib/person";
 import { canViewKeuangan, hasGrant, keuanganSourceForRead } from "@sugt/db/queries";
@@ -15,11 +15,10 @@ import { RekapView } from "./rekap-view";
 export const metadata: Metadata = { title: "Keuangan" };
 
 /**
- * **Keuangan** (#550, #600, #601, ADR-0066) — a read-only view of Finance's **LPJ workbook**: a tab
- * strip of Rekap and Blok A to F, the tab held in the URL (`?tab=blok-a`), Rekap the default and the
- * fallback for any value it does not know. Blok A, C, E and F are read; Blok B and D are still a
- * notice (#602). Nothing is entered here, nothing from the workbook is stored, and
- * nothing is exported; Finance keeps working in their sheet.
+ * **Keuangan** (#550, #600, #601, #602, ADR-0066) — a read-only view of Finance's **LPJ workbook**:
+ * a tab strip of Rekap and Blok A to F, the tab held in the URL (`?tab=blok-a`), Rekap the default
+ * and the fallback for any value it does not know. Nothing is entered here, nothing from the workbook
+ * is stored, and nothing is exported; Finance keeps working in their sheet.
  *
  * **Who reads it:** whoever `canViewKeuangan` admits — a Staff Person holding Keuangan (an
  * Administrator implies it) or a Pimpinan by Role. Anyone else gets `forbidden()` **before** the
@@ -92,17 +91,14 @@ export default async function Page({ searchParams }: PageProps<"/keuangan">) {
   );
 }
 
-/** The chosen tab: its view, its failure, or — for a tab not read yet — a notice. */
+/** The chosen tab: its view, or its failure. */
 function TabContent({ tab, workbook }: { tab: LpjTab; workbook: LpjWorkbook }) {
   if (tab.slug === "rekap") {
     const rekap = workbook.rekap;
     return rekap.ok ? <RekapView tab={rekap.tab} /> : <Failure error={rekap.error} />;
   }
-  if (isReadBlok(tab.slug)) {
-    const blok = workbook[tab.slug];
-    return blok.ok ? <BlokView tab={blok.tab} /> : <Failure error={blok.error} />;
-  }
-  return <p className="text-sm text-muted-foreground">Tab {tab.label} belum tersedia.</p>;
+  const blok = workbook[tab.slug];
+  return blok.ok ? <BlokView tab={blok.tab} /> : <Failure error={blok.error} />;
 }
 
 /** The generic failure sentence, for the page or for one tab. */

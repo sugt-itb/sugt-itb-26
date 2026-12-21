@@ -1,4 +1,5 @@
-import { READ_BLOK_TABS, type ReadBlokSlug } from "-/lib/keuangan/tabs";
+import type { BlokColumn } from "-/lib/keuangan/blok";
+import type { BlokSlug } from "-/lib/keuangan/tabs";
 
 import { type XlsxCell, type XlsxSheet, xlsx } from "./xlsx";
 
@@ -44,19 +45,30 @@ export function rekapRows(): (XlsxCell[] | null)[] {
 
 export const rekapSheet = (rows = rekapRows()): XlsxSheet => ({ name: "Rekap Blok A-B-E", rows });
 
-/** The letter of each Blok tab the app reads (`READ_BLOK_TABS`). */
-export type BlokLetter = Uppercase<ReadBlokSlug extends `blok-${infer L}` ? L : never>;
+/** A Blok tab's letter. */
+export type BlokLetter = Uppercase<BlokSlug extends `blok-${infer L}` ? L : never>;
 
-/** How each read Blok tab spells its headers, as the workbook has them: A and E one way, C and F the other. */
-const SPELLING: Record<BlokLetter, BlokSpelling> = { A: "sifat", C: "link", E: "sifat", F: "link" };
+/** How each Blok tab spells its headers, as the workbook has them: A and E one way, the rest the other. */
+const SPELLING: Record<BlokLetter, BlokSpelling> = {
+  A: "sifat",
+  B: "link",
+  C: "link",
+  D: "link",
+  E: "sifat",
+  F: "link",
+};
 
-const LETTERS = READ_BLOK_TABS.map(
-  (slug) => slug.slice("blok-".length).toUpperCase() as BlokLetter,
-);
+/** Each Blok tab as the workbook has it, laid out for its own shape. */
+const blokTab = (letter: BlokLetter): XlsxSheet =>
+  letter === "B"
+    ? blokBSheet()
+    : letter === "D"
+      ? blokDSheet()
+      : blokSheet(letter, SPELLING[letter]);
 
 /**
- * The whole workbook: a hidden `Pagu RAB`, the Rekap tab as given, the Blok tabs (any replaced by
- * `blok`, or left out where `null`), and Blok B and D, which nothing reads yet.
+ * The whole workbook: a hidden `Pagu RAB`, the Rekap tab as given, and the Blok tabs, any replaced by
+ * `blok` or left out where `null`.
  */
 export function lpjWorkbook(
   rekap: XlsxSheet | null = rekapSheet(),
@@ -65,12 +77,10 @@ export function lpjWorkbook(
   return xlsx([
     { name: "Pagu RAB", hidden: true, rows: [["Pagu tersembunyi"]] },
     ...(rekap ? [rekap] : []),
-    ...LETTERS.flatMap((letter) => {
-      const sheet = letter in blok ? blok[letter] : blokSheet(letter, SPELLING[letter]);
+    ...(Object.keys(SPELLING) as BlokLetter[]).flatMap((letter) => {
+      const sheet = letter in blok ? blok[letter] : blokTab(letter);
       return sheet ? [sheet] : [];
     }),
-    { name: "Blok B", rows: [["Blok B — belum dibaca"]] },
-    { name: "Blok D", rows: [["Blok D — belum dibaca"]] },
   ]);
 }
 
@@ -257,3 +267,218 @@ export const blokSheet = (
   spelling: BlokSpelling = "sifat",
   rows = blokRows(letter, spelling),
 ): XlsxSheet => ({ name: `Blok ${letter}`, rows });
+
+/** One detail row, its cells named by column; the rest empty. */
+export function detailRow(cells: Partial<Record<BlokColumn, XlsxCell>>): XlsxCell[] {
+  return DETAIL_ORDER.map((column) => cells[column] ?? null);
+}
+
+const DETAIL_ORDER: BlokColumn[] = [
+  "Kode",
+  "Uraian",
+  "Tanggal",
+  "Sifat",
+  "Nilai",
+  "Pagu RAB",
+  "Realisasi",
+  "Sisa",
+  "Status",
+  "Bukti",
+  "Keterangan",
+];
+
+/** Blok B's Klaster header, row 4 of {@link blokBRows}. */
+export const KLASTER_HEADER: XlsxCell[] = [
+  "Klaster",
+  "Wilayah",
+  "Kelompok",
+  "Sekolah",
+  "Pagu RAB",
+  "Realisasi",
+  "Sisa",
+  "Serapan",
+  "Kelompok ⚠",
+];
+
+/**
+ * Blok B's rows, from row 1. A title, then `A. REKAP PER KLASTER` (3) over the Klaster header (4), a
+ * row per Klaster (5, 6) and `TOTAL` (7); a blank row and `B. RINCIAN PER KELOMPOK` (9) over the
+ * detail header (10) and the Blok row (11). Then:
+ *
+ * - row 12, Kelompok `K1-G01`, its Uraian a name and its Schools on a second line;
+ * - row 13, Budget Line `1.1`, with Luring sub-rows (14, 15), then an Expenditure repeating its Kode
+ *   (16) and one extending it (17);
+ * - row 18, Budget Line `1.5`, with `1.5.3` and `1.5.1` out of order (19, 20) and a sibling's
+ *   `1.6.1` (21);
+ * - row 22, Kelompok `K2-G02`; row 23, the shared-account line `AB.1`, with a blank-Kode
+ *   Expenditure (24).
+ */
+export function blokBRows(): (XlsxCell[] | null)[] {
+  return [
+    ["Blok B — Pembelajaran Luring Contoh"],
+    null,
+    ["A. REKAP PER KLASTER"],
+    KLASTER_HEADER,
+    ["K1", "Wilayah Contoh Utara", 1, 2, 600_000, 250_000, 350_000, { percent: 0.417 }, 0],
+    ["K2", "Wilayah Contoh Selatan", 1, 1, 900_000, 950_000, -50_000, { percent: 1.056 }, 1],
+    ["TOTAL", null, 2, 3, 1_500_000, 1_200_000, 300_000, { percent: 0.8 }, 1],
+    null,
+    ["B. RINCIAN PER KELOMPOK"],
+    blokHeader("link"),
+    detailRow({
+      Kode: "Blok B",
+      Uraian: "Pembelajaran Luring Contoh",
+      "Pagu RAB": 1_500_000,
+      Realisasi: 1_200_000,
+      Sisa: 300_000,
+      Status: "OK",
+    }),
+    detailRow({
+      Kode: "K1-G01",
+      Uraian: "Kelompok Contoh Satu\nSMA Contoh Satu, SMA Contoh Dua",
+      "Pagu RAB": 600_000,
+      Realisasi: 250_000,
+      Sisa: 350_000,
+      Status: "OK",
+    }),
+    detailRow({
+      Kode: "1.1",
+      Uraian: "Transport Contoh",
+      "Pagu RAB": 300_000,
+      Realisasi: 100_000,
+      Sisa: 200_000,
+      Status: "OK",
+    }),
+    detailRow({
+      Uraian: "Luring 1 — Oktober 2026",
+      "Pagu RAB": 150_000,
+      Realisasi: 100_000,
+      Sisa: 50_000,
+      Status: "OK",
+    }),
+    detailRow({
+      Uraian: "Luring 2 — November 2026",
+      "Pagu RAB": 150_000,
+      Realisasi: 0,
+      Sisa: 150_000,
+      Status: "Belum ada realisasi",
+    }),
+    detailRow({
+      Kode: "1.1",
+      Uraian: "Transport Luring 1 Contoh",
+      Tanggal: { date: "2026-10-14" },
+      Sifat: "Riil",
+      Nilai: 60_000,
+      Bukti: { text: "bukti-b-1", link: "https://drive.google.com/file/d/made-up-B-bukti-1/view" },
+    }),
+    detailRow({ Kode: "1.1.2", Uraian: "Transport Luring 1 Lanjutan", Nilai: 40_000 }),
+    detailRow({
+      Kode: "1.5",
+      Uraian: "Konsumsi Contoh",
+      "Pagu RAB": 300_000,
+      Realisasi: 150_000,
+      Sisa: 150_000,
+      Status: "OK",
+    }),
+    detailRow({ Kode: "1.5.3", Uraian: "Konsumsi Ketiga", Nilai: 30_000 }),
+    detailRow({ Kode: "1.5.1", Uraian: "Konsumsi Pertama", Nilai: 100_000 }),
+    detailRow({ Kode: "1.6.1", Uraian: "Konsumsi Bernomor Lain", Nilai: 20_000 }),
+    detailRow({
+      Kode: "K2-G02",
+      Uraian: "Kelompok Contoh Dua\nSMA Contoh Tiga",
+      "Pagu RAB": 900_000,
+      Realisasi: 950_000,
+      Sisa: -50_000,
+      Status: "⚠ Melebihi pagu",
+    }),
+    detailRow({
+      Kode: "AB.1",
+      Uraian: "Akun Bersama Contoh",
+      "Pagu RAB": 900_000,
+      Realisasi: 950_000,
+      Sisa: -50_000,
+      Status: "⚠ Melebihi pagu",
+    }),
+    detailRow({ Uraian: "Sewa Bersama Contoh", Sifat: "Porsi", Nilai: 950_000 }),
+  ];
+}
+
+export const blokBSheet = (rows = blokBRows()): XlsxSheet => ({ name: "Blok B", rows });
+
+/**
+ * Blok D's rows, from row 1: the detail header (1) and the Blok row (2). Then:
+ *
+ * - row 3, Kelompok `K1-G01`; row 4, Budget Line `D.G1.1` with an extending Expenditure (5); row 6,
+ *   an uncoded Budget Line with figures; row 7, `D.G1.3`, with only a Status and a Keterangan;
+ * - row 8, Kelompok `K2-G03`, its label naming another Kelompok; row 9, a line reusing `D.G1.1`,
+ *   with a blank-Kode Expenditure (10);
+ * - row 11 blank; row 12, `D.Expo`, directly under the Blok, with `D.Expo.1` and `D.Expo.2` (13, 14).
+ */
+export function blokDRows(): (XlsxCell[] | null)[] {
+  return [
+    blokHeader("link"),
+    detailRow({
+      Kode: "Blok D",
+      Uraian: "Monitoring Contoh",
+      "Pagu RAB": 2_000_000,
+      Realisasi: 1_000_000,
+      Sisa: 1_000_000,
+      Status: "OK",
+    }),
+    detailRow({
+      Kode: "K1-G01",
+      Uraian: "Kelompok Contoh Satu",
+      "Pagu RAB": 800_000,
+      Realisasi: 250_000,
+      Sisa: 550_000,
+      Status: "OK",
+    }),
+    detailRow({
+      Kode: "D.G1.1",
+      Uraian: "Kunjungan Contoh",
+      "Pagu RAB": 400_000,
+      Realisasi: 100_000,
+      Sisa: 300_000,
+      Status: "OK",
+    }),
+    detailRow({ Kode: "D.G1.1.1", Uraian: "Kunjungan Pertama", Sifat: "Riil", Nilai: 100_000 }),
+    detailRow({
+      Uraian: "Transport Lokal Contoh",
+      "Pagu RAB": 400_000,
+      Realisasi: 150_000,
+      Sisa: 250_000,
+      Status: "OK",
+    }),
+    detailRow({ Kode: "D.G1.3", Status: "Belum ada realisasi", Keterangan: "Menunggu jadwal" }),
+    detailRow({
+      Kode: "K2-G03",
+      Uraian: "Kelompok Contoh Sembilan",
+      "Pagu RAB": 300_000,
+      Realisasi: 150_000,
+      Sisa: 150_000,
+      Status: "OK",
+    }),
+    detailRow({
+      Kode: "D.G1.1",
+      Uraian: "Kunjungan Ulang Contoh",
+      "Pagu RAB": 300_000,
+      Realisasi: 150_000,
+      Sisa: 150_000,
+      Status: "OK",
+    }),
+    detailRow({ Uraian: "Kunjungan Ulang Pertama", Nilai: 150_000 }),
+    null,
+    detailRow({
+      Kode: "D.Expo",
+      Uraian: "Pameran Contoh",
+      "Pagu RAB": 900_000,
+      Realisasi: 600_000,
+      Sisa: 300_000,
+      Status: "OK",
+    }),
+    detailRow({ Kode: "D.Expo.1", Uraian: "Sewa Stan Contoh", Nilai: 400_000 }),
+    detailRow({ Kode: "D.Expo.2", Uraian: "Cetak Contoh", Nilai: 200_000 }),
+  ];
+}
+
+export const blokDSheet = (rows = blokDRows()): XlsxSheet => ({ name: "Blok D", rows });

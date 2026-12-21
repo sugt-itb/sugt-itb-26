@@ -1,9 +1,19 @@
-import type { BlokRow, BlokTab } from "-/lib/keuangan/blok";
+import type { BlokEntry, BlokRow, BlokTab, BudgetLine } from "-/lib/keuangan/blok";
 import { KEUANGAN_SHEET_ERROR, type SheetCell } from "-/lib/keuangan/sheet";
 import { type LpjWorkbook, readLpjWorkbook } from "-/lib/keuangan/workbook";
 import { describe, expect, it } from "vitest";
 
-import { blokHeader, blokRows, blokSheet, lpjWorkbook } from "./support/lpj";
+import {
+  blokBRows,
+  blokBSheet,
+  blokDRows,
+  blokDSheet,
+  blokHeader,
+  blokRows,
+  blokSheet,
+  detailRow,
+  lpjWorkbook,
+} from "./support/lpj";
 import type { XlsxCell } from "./support/xlsx";
 
 /**
@@ -107,9 +117,11 @@ describe("the Blok tabs", () => {
 
     expect(
       tab.entries.map((entry) =>
-        entry.kind === "line"
-          ? { line: entry.line.row.sheetRow, expenditures: sheetRows(entry.line.expenditures) }
-          : { loose: entry.row.sheetRow },
+        entry.kind === "expenditure"
+          ? { loose: entry.row.sheetRow }
+          : entry.kind === "line"
+            ? { line: entry.line.row.sheetRow, expenditures: sheetRows(entry.line.expenditures) }
+            : { kelompok: entry.kelompok.row.sheetRow },
       ),
     ).toEqual([
       // A blank Kode (7), a repeated Kode (8) and an extending Kode (9) all belong to C.1.
@@ -218,5 +230,159 @@ describe("the Blok tabs", () => {
 
     expect(read["blok-c"]).toEqual({ ok: false, error: KEUANGAN_SHEET_ERROR, detail });
     expect(read["blok-a"].ok).toBe(true);
+  });
+});
+
+/** A line as its rows: the line's own, its Luring sub-rows, its Expenditures. */
+const lineShape = ({ row, luring, expenditures }: BudgetLine) => ({
+  line: row.sheetRow,
+  ...(luring.length > 0 && { luring: sheetRows(luring) }),
+  ...(expenditures.length > 0 && { expenditures: sheetRows(expenditures) }),
+});
+
+/** A tab's entries as their rows, three levels deep. */
+const shape = (entries: BlokEntry[]) =>
+  entries.map((entry) =>
+    entry.kind === "kelompok"
+      ? { kelompok: entry.kelompok.row.sheetRow, lines: entry.kelompok.lines.map(lineShape) }
+      : entry.kind === "line"
+        ? lineShape(entry.line)
+        : { loose: entry.row.sheetRow },
+  );
+
+async function tabOf(slug: "blok-b" | "blok-d", blok: Parameters<typeof lpjWorkbook>[1] = {}) {
+  const result = (await workbook(blok))[slug];
+  if (!result.ok) throw new Error(`${slug} failed: ${result.detail}`);
+  return result;
+}
+
+describe("Blok B", () => {
+  it("reads its Klaster table as written, with its title, above the detail rows", async () => {
+    const { tab, rowCount } = await tabOf("blok-b");
+
+    expect(tab.klaster?.title).toEqual([text("A. REKAP PER KLASTER")]);
+    expect(tab.klaster?.rows.map((row) => row.sheetRow)).toEqual([5, 6, 7]);
+    expect(tab.klaster?.rows[1]!.cells).toMatchObject({
+      Klaster: text("K2"),
+      Wilayah: text("Wilayah Contoh Selatan"),
+      Sisa: number(-50_000),
+      Serapan: number(1.056),
+      "Kelompok ⚠": number(1),
+    });
+    expect(tab.klaster?.rows[2]!.cells.Klaster).toEqual(text("TOTAL"));
+    expect(tab.header.sheetRow).toBe(11);
+    // Three Klaster rows, and the fourteen detail rows from the Blok row down.
+    expect(rowCount).toBe(17);
+  });
+
+  it("puts Budget Lines under their Kelompok, Luring sub-rows and Expenditures under their line", async () => {
+    const { tab } = await tabOf("blok-b");
+
+    expect(shape(tab.entries)).toEqual([
+      {
+        kelompok: 12,
+        lines: [
+          // A repeated Kode (16) and an extending one (17).
+          { line: 13, luring: [14, 15], expenditures: [16, 17] },
+          // Out of order (19, 20), and a sibling's number (21): all the line's above them.
+          { line: 18, expenditures: [19, 20, 21] },
+        ],
+      },
+      { kelompok: 22, lines: [{ line: 23, expenditures: [24] }] },
+    ]);
+  });
+
+  it("keeps a Kelompok row's Uraian whole, its name and its Schools", async () => {
+    const [first] = (await tabOf("blok-b")).tab.entries;
+
+    expect(first?.kind === "kelompok" && first.kelompok.row.cells.Uraian).toEqual(
+      text("Kelompok Contoh Satu\nSMA Contoh Satu, SMA Contoh Dua"),
+    );
+  });
+
+  it("fails alone when its Klaster header is missing", async () => {
+    const rows = blokBRows();
+    rows[3] = null;
+
+    const read = await workbook({ B: blokBSheet(rows) });
+
+    expect(read["blok-b"]).toMatchObject({
+      ok: false,
+      detail: expect.stringMatching(/^Tidak ada kepala tabel Klaster \(Klaster \| Wilayah/),
+    });
+    expect(read["blok-d"].ok && read["blok-a"].ok).toBe(true);
+  });
+
+  it.each([
+    [
+      "a Luring sub-row with no Budget Line above it",
+      (rows: (XlsxCell[] | null)[]) => {
+        rows.splice(12, 0, detailRow({ Uraian: "Luring 1 — Oktober 2026", Status: "OK" }));
+      },
+      "Baris 13: baris Luring tanpa Budget Line di atasnya.",
+    ],
+    [
+      "an Expenditure under a Kelompok with no Budget Line above it",
+      (rows: (XlsxCell[] | null)[]) => {
+        rows.splice(12, 0, detailRow({ Kode: "1.0", Uraian: "Tanpa line", Nilai: 1_000 }));
+      },
+      "Baris 13: pengeluaran di bawah Kelompok tanpa Budget Line di atasnya.",
+    ],
+  ])("fails alone on %s", async (_, change, detail) => {
+    const rows = blokBRows();
+    change(rows);
+
+    const read = await workbook({ B: blokBSheet(rows) });
+
+    expect(read["blok-b"]).toEqual({ ok: false, error: KEUANGAN_SHEET_ERROR, detail });
+    expect(read["blok-d"].ok).toBe(true);
+  });
+});
+
+describe("Blok D", () => {
+  it("reads Kelompoks with coded and uncoded lines, and its event line directly under the Blok", async () => {
+    const { tab, rowCount } = await tabOf("blok-d");
+
+    expect(tab.klaster).toBeNull();
+    expect(tab.header.cells.Kode).toEqual(text("Blok D"));
+    expect(shape(tab.entries)).toEqual([
+      {
+        kelompok: 3,
+        lines: [{ line: 4, expenditures: [5] }, { line: 6 }, { line: 7 }],
+      },
+      // A line reusing another Kelompok's code is still its own Kelompok's.
+      { kelompok: 8, lines: [{ line: 9, expenditures: [10] }] },
+      // D.Expo is the Blok's own, not the last Kelompok's, and takes its Expenditures.
+      { line: 12, expenditures: [13, 14] },
+    ]);
+    expect(rowCount).toBe(12);
+  });
+
+  it("keeps an uncoded line's figures, a Status-only line, and a Kelompok's label as written", async () => {
+    const [first, second] = (await tabOf("blok-d")).tab.entries;
+    if (first?.kind !== "kelompok" || second?.kind !== "kelompok")
+      throw new Error("Kelompoks first");
+    const [, uncoded, statusOnly] = first.kelompok.lines;
+
+    expect(uncoded!.row.cells).toMatchObject({ Kode: null, "Pagu RAB": number(400_000) });
+    expect(statusOnly!.row.cells).toMatchObject({
+      "Pagu RAB": null,
+      Status: text("Belum ada realisasi"),
+      Keterangan: text("Menunggu jadwal"),
+    });
+    expect(second.kelompok.row.cells.Uraian).toEqual(text("Kelompok Contoh Sembilan"));
+  });
+
+  it("fails alone on a row that is neither a Budget Line nor an Expenditure", async () => {
+    const rows = blokDRows();
+    rows[5] = detailRow({ Uraian: "Judul tanpa angka" });
+
+    const read = await workbook({ D: blokDSheet(rows) });
+
+    expect(read["blok-d"]).toMatchObject({
+      ok: false,
+      detail: expect.stringMatching(/^Baris 6: baris ini bukan Budget Line/),
+    });
+    expect(read["blok-b"].ok && read["blok-a"].ok).toBe(true);
   });
 });

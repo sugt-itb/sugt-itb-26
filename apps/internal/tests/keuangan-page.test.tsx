@@ -11,6 +11,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { addPerson, resetDatabase } from "./support/fixtures";
 import {
+  blokBRows,
+  blokBSheet,
   blokRows,
   blokSheet,
   lpjWorkbook,
@@ -188,11 +190,11 @@ describe("the tab strip", () => {
     },
   );
 
-  it("shows a Blok tab's notice and none of the Rekap tab", async () => {
+  it("shows a Blok tab and none of the Rekap tab", async () => {
     const html = await renderAs(admin, "blok-b");
 
-    expect(html).toContain("Tab Blok B belum tersedia.");
-    expect(html).not.toContain("<table");
+    expect(strip(html).selected).toEqual(["Blok B"]);
+    expect(html).toContain("Kelompok Contoh Satu");
     expect(html).not.toContain("Milestones 100%");
   });
 });
@@ -446,21 +448,136 @@ describe("a Blok tab", () => {
   });
 });
 
-describe("opening a Budget Line", () => {
-  async function blokC() {
-    const result = await readLpjWorkbook(lpjWorkbook());
-    if (!result.ok || !result.workbook["blok-c"].ok) throw new Error("Blok C should read");
-    return result.workbook["blok-c"].tab;
-  }
+/** A Blok tab of the made-up workbook, read. */
+async function blokTab(slug: "blok-b" | "blok-c" | "blok-d") {
+  const result = await readLpjWorkbook(lpjWorkbook());
+  if (!result.ok || !result.workbook[slug].ok) throw new Error(`${slug} should read`);
+  return result.workbook[slug].tab;
+}
 
-  /** Every element `node` builds directly, through its children, without rendering components. */
-  function* elements(node: ReactNode): Generator<ReactElement<Record<string, unknown>>> {
-    if (Array.isArray(node)) for (const child of node) yield* elements(child);
-    else if (isValidElement<Record<string, unknown>>(node)) {
-      yield node;
+/**
+ * Every element `node` builds, through its children and the plain function components it calls. A
+ * component that uses a hook cannot be called outside a render, so its subtree is skipped — none of
+ * the toggles sit in one.
+ */
+function* elements(node: ReactNode): Generator<ReactElement<Record<string, unknown>>> {
+  if (Array.isArray(node)) for (const child of node) yield* elements(child);
+  else if (isValidElement<Record<string, unknown>>(node)) {
+    yield node;
+    if (typeof node.type !== "function") {
       yield* elements(node.props.children as ReactNode);
+      return;
     }
+    let built: ReactNode;
+    try {
+      built = (node.type as (props: unknown) => ReactNode)(node.props);
+    } catch {
+      return;
+    }
+    yield* elements(built);
   }
+}
+
+/** Press every toggle `node` builds, in document order. */
+function pressEveryToggle(node: ReactNode) {
+  for (const element of elements(node)) {
+    if (element.type === "button") (element.props.onClick as () => void)();
+  }
+}
+
+describe("Blok B and D", () => {
+  const admin = person("Staff", ["Administrator"]);
+
+  it("shows Blok B's summary, its Klaster table as written, then its Kelompoks closed", async () => {
+    const html = await renderAs(admin, "blok-b");
+
+    const klaster = html.slice(html.indexOf("data-klaster"), html.indexOf("</section>"));
+    expect(klaster).toContain("A. REKAP PER KLASTER");
+    for (const text of ["Wilayah Contoh Utara", "TOTAL", "41,7%", "105,6%", "Kelompok ⚠"]) {
+      expect(klaster).toContain(text);
+    }
+    expect(klaster).toMatch(/data-negative="true"[^>]*>-Rp50\.000</);
+    expect(html.indexOf("Pembelajaran Luring Contoh")).toBeLessThan(html.indexOf("data-klaster"));
+
+    // Closed: a Kelompok's first line, not its Schools, and none of its lines.
+    expect(html).toContain("Kelompok Contoh Satu");
+    expect(html).not.toContain("SMA Contoh Satu, SMA Contoh Dua");
+    expect(html).not.toContain("Transport Contoh");
+    expect(html).toMatch(/aria-expanded="false"[^>]*>.*?K1-G01/);
+  });
+
+  it("opens a Kelompok to its lines and full Uraian, and a line to its Luring rows, then its Expenditures", async () => {
+    const tab = await blokTab("blok-b");
+
+    const kelompok = renderToStaticMarkup(
+      <BlokTable
+        tab={tab}
+        open={new Set([12])}
+        onToggle={() => {}}
+      />,
+    );
+    expect(kelompok).toContain("Kelompok Contoh Satu\nSMA Contoh Satu, SMA Contoh Dua");
+    expect(kelompok).toContain("Transport Contoh");
+    expect(kelompok).toContain("Konsumsi Contoh");
+    expect(kelompok).not.toContain("Akun Bersama Contoh");
+    expect(kelompok).toMatch(/<tr[^>]*id="baris-14"[^>]*hidden=""/);
+    expect(kelompok).toMatch(/aria-controls="baris-14 baris-15 baris-13-pengeluaran"/);
+
+    const line = renderToStaticMarkup(
+      <BlokTable
+        tab={tab}
+        open={new Set([12, 13])}
+        onToggle={() => {}}
+      />,
+    );
+    for (const id of ["baris-14", "baris-15", "baris-13-pengeluaran"]) {
+      expect(line).toMatch(new RegExp(`<tr[^>]*id="${id}"(?![^>]*hidden)[^>]*>`));
+    }
+    expect(line.indexOf("Luring 2 — November 2026")).toBeLessThan(
+      line.indexOf("Transport Luring 1 Contoh"),
+    );
+  });
+
+  it("asks for a Kelompok, and once it is open its lines, to be opened by their sheet row", async () => {
+    const tab = await blokTab("blok-b");
+
+    const closed = vi.fn();
+    pressEveryToggle(BlokTable({ tab, open: new Set(), onToggle: closed }));
+    expect(closed.mock.calls).toEqual([[12], [22]]);
+
+    const open = vi.fn();
+    pressEveryToggle(BlokTable({ tab, open: new Set([12]), onToggle: open }));
+    expect(open.mock.calls).toEqual([[12], [13], [18], [22]]);
+  });
+
+  it("shows Blok D's event line directly under the Blok, outside its closed Kelompoks", async () => {
+    const html = await renderAs(admin, "blok-d");
+
+    expect(html).not.toContain("data-klaster");
+    expect(html).toContain("Pameran Contoh");
+    expect(html).toContain("Kelompok Contoh Sembilan");
+    expect(html).not.toContain("Kunjungan Contoh");
+    expect(html).toMatch(/<tr[^>]*id="baris-12-pengeluaran"[^>]*hidden=""/);
+  });
+
+  it("fails Blok B alone while Blok D renders", async () => {
+    vi.mocked(requirePerson).mockResolvedValue(admin);
+    await storeSource();
+    const rows = blokBRows();
+    rows[3] = null;
+    vi.mocked(fetchLpjWorkbook).mockResolvedValue(
+      await readLpjWorkbook(lpjWorkbook(undefined, { B: blokBSheet(rows) })),
+    );
+
+    const b = await render("blok-b");
+    expect(b).toContain("Gagal memuat data keuangan dari spreadsheet");
+    expect(b).not.toContain("Kelompok Contoh Satu");
+    expect(await render("blok-d")).toContain("Pameran Contoh");
+  });
+});
+
+describe("opening a Budget Line", () => {
+  const blokC = () => blokTab("blok-c");
 
   it("shows an open line's Expenditures and leaves the others hidden", async () => {
     const html = renderToStaticMarkup(

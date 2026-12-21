@@ -1,7 +1,14 @@
 import type { SheetCell } from "-/lib/keuangan/sheet";
 import { formatRupiah } from "@sugt/domain";
 import { Badge } from "@sugt/ui/components/badge";
-import { TableCell } from "@sugt/ui/components/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@sugt/ui/components/table";
 import { cn } from "@sugt/ui/lib/utils";
 import { Fragment } from "react";
 
@@ -156,4 +163,48 @@ export function SheetLine({ cells }: { cells: SheetCell[] }) {
       <CellContent cell={cell} />
     </Fragment>
   ));
+}
+
+/**
+ * A table of sheet rows as written, in sheet order: a header per column, figures right-aligned. What
+ * Rekap's two tables and Blok B's Klaster table are.
+ */
+export function SheetTable<C extends string>({
+  columns,
+  kinds,
+  rows,
+}: {
+  columns: readonly C[];
+  kinds: Record<C, ColumnKind>;
+  rows: { sheetRow: number; cells: Record<C, SheetCell | null> }[];
+}) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {columns.map((column) => (
+            <TableHead
+              key={column}
+              className={isFigure(kinds[column]) ? "text-right" : undefined}
+            >
+              {column}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => (
+          <TableRow key={row.sheetRow}>
+            {columns.map((column) => (
+              <SheetTableCell
+                key={column}
+                cell={row.cells[column]}
+                kind={kinds[column]}
+              />
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
 }
