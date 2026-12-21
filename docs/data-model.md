@@ -50,24 +50,24 @@ last), then `session` and what hangs off it.
 `CONTEXT.md` defines around thirty terms. Far fewer are tables, and that is deliberate — the
 list below exists so nobody later "completes" the schema by adding the rest.
 
-| Term                                                         | Where it lives                                                                                                                                                                        |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Programme, Track, Kementerian Pendidikan Tinggi, DITSAMA ITB | Nowhere. There is one of each; naming them in a table says nothing.                                                                                                                   |
-| Stream, Class kind, Session mode, Role                       | `@sugt/domain`, as `as const` arrays. Fixed sets, not rows.                                                                                                                           |
-| Class                                                        | Not a table. A Class is `(school_id, class_kind)` — three per School, by construction.                                                                                                |
-| GTK Class, MS Class, Student Class                           | The three values of `class_kind`.                                                                                                                                                     |
-| Perjadin Report                                              | Not a table. It is the acquittal state on `perjadin` — see [Money](#money).                                                                                                           |
-| Participant                                                  | Not a table. Nobody enrols Participants; one exists in the records only as a name they typed on their own feedback.                                                                   |
-| Project Team, Final Project                                  | Not stored at all. [ADR-0009](./adr/0009-the-tool-tracks-delivery-not-outcomes.md) is explicit; they reach the public as curated pieces, never as records.                            |
-| Advance                                                      | Not stored (ADR-0051). Its column was dropped in migration 0050 (#465).                                                                                                               |
-| Uang Perjalanan Terpakai                                     | Not a column. The sum of a Perjadin's transactions, all categories, derived on every read.                                                                                            |
-| A trip's Pimpinan                                            | Not a table. Everyone in `session_pimpinan` on one of the trip's non-cancelled Sessions, derived on every read (ADR-0056).                                                            |
-| Budget Line, the Block B budget                              | Not stored. Finance's spreadsheet is its source; `/keuangan` reads a prepared copy's Block B tab on every request. Only the pointer to it is stored, in `keuangan_source` (ADR-0064). |
-| Report deadline                                              | None. The Report is neither filed nor due (ADR-0055, #489), so no deadline is stored or derived.                                                                                      |
-| Aspect                                                       | Not a table and not a value. Every Aspect on all four evaluations is a **column**; `@sugt/domain` names each rubric.                                                                  |
-| Rating                                                       | Not a table. A Rating is one Aspect column on one row of an evaluation.                                                                                                               |
-| Transaction category                                         | Not a table. A `text` column on `transaction`, CHECKed against a closed set — see [Money](#money).                                                                                    |
-| Story kind                                                   | Not a table. A `text` column on `story`; field narrative or a Final Project piece, and nothing else differs between them.                                                             |
+| Term                                                         | Where it lives                                                                                                                                                                                |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Programme, Track, Kementerian Pendidikan Tinggi, DITSAMA ITB | Nowhere. There is one of each; naming them in a table says nothing.                                                                                                                           |
+| Stream, Class kind, Session mode, Role                       | `@sugt/domain`, as `as const` arrays. Fixed sets, not rows.                                                                                                                                   |
+| Class                                                        | Not a table. A Class is `(school_id, class_kind)` — three per School, by construction.                                                                                                        |
+| GTK Class, MS Class, Student Class                           | The three values of `class_kind`.                                                                                                                                                             |
+| Perjadin Report                                              | Not a table. It is the acquittal state on `perjadin` — see [Money](#money).                                                                                                                   |
+| Participant                                                  | Not a table. Nobody enrols Participants; one exists in the records only as a name they typed on their own feedback.                                                                           |
+| Project Team, Final Project                                  | Not stored at all. [ADR-0009](./adr/0009-the-tool-tracks-delivery-not-outcomes.md) is explicit; they reach the public as curated pieces, never as records.                                    |
+| Advance                                                      | Not stored (ADR-0051). Its column was dropped in migration 0050 (#465).                                                                                                                       |
+| Uang Perjalanan Terpakai                                     | Not a column. The sum of a Perjadin's transactions, all categories, derived on every read.                                                                                                    |
+| A trip's Pimpinan                                            | Not a table. Everyone in `session_pimpinan` on one of the trip's non-cancelled Sessions, derived on every read (ADR-0056).                                                                    |
+| Blok, Budget Line, Expenditure, the LPJ workbook             | Not stored. Finance's LPJ workbook is their source; `/keuangan` reads a link-shared copy of it on every request. Only the pointer to it is stored, in `keuangan_source` (ADR-0064, ADR-0066). |
+| Report deadline                                              | None. The Report is neither filed nor due (ADR-0055, #489), so no deadline is stored or derived.                                                                                              |
+| Aspect                                                       | Not a table and not a value. Every Aspect on all four evaluations is a **column**; `@sugt/domain` names each rubric.                                                                          |
+| Rating                                                       | Not a table. A Rating is one Aspect column on one row of an evaluation.                                                                                                                       |
+| Transaction category                                         | Not a table. A `text` column on `transaction`, CHECKed against a closed set — see [Money](#money).                                                                                            |
+| Story kind                                                   | Not a table. A `text` column on `story`; field narrative or a Final Project piece, and nothing else differs between them.                                                                     |
 
 Every CHECK constraint value list in this document is **character-for-character** an
 `as const` array in `packages/domain/src/index.ts` — `STREAMS`, `CLASS_KINDS`,
@@ -2067,19 +2067,21 @@ one string) and the PIC's name, `like` on the
 already lower-cased `search_text`. If search over a much larger table ever becomes slow, a `pg_trgm` trigram index on the
 searched text is the known fix.
 
-### The Block B source for `/keuangan`
+### The LPJ workbook source for `/keuangan`
 
-`/keuangan` shows the Block B tab of a link-shared copy of Finance's spreadsheet, read as CSV on every
-request ([ADR-0064](./adr/0064-keuangan-displays-the-block-b-tab-of-finances-spreadsheet.md)). The budget is never stored; only the pointer to the tab is, because each fresh copy
-has a new URL and an Administrator sets it on `/pengaturan` ([#549](https://github.com/sugt-itb/sugt-itb-26/issues/549),
-[#571](https://github.com/sugt-itb/sugt-itb-26/issues/571)).
+`/keuangan` shows a link-shared copy of Finance's LPJ workbook, read as one `.xlsx` export on every
+request ([ADR-0066](./adr/0066-keuangan-reads-finances-lpj-workbook-as-xlsx.md), partly superseding
+[ADR-0064](./adr/0064-keuangan-displays-the-block-b-tab-of-finances-spreadsheet.md)). The budget is
+never stored; only the pointer to the workbook is, because each fresh copy has a new URL and an
+Administrator sets it on `/pengaturan` ([#549](https://github.com/sugt-itb/sugt-itb-26/issues/549),
+[#571](https://github.com/sugt-itb/sugt-itb-26/issues/571),
+[#600](https://github.com/sugt-itb/sugt-itb-26/issues/600)).
 
 ```sql
 create table keuangan_source (
   singleton         boolean primary key default true check (singleton),
   url               text not null,
   sheet_id          text not null,
-  gid               text not null,
   updated_at        timestamptz not null default now(),
   set_by_person_id  uuid not null references person (id)
 );
@@ -2087,15 +2089,21 @@ create table keuangan_source (
 
 **The database holds that there is one source or none**, as `drive_connection` does: `singleton` is
 the primary key and CHECKed true. No row means "not set yet". Saving again **replaces** the row, an
-upsert, and nothing deletes it.
+upsert, and the app deletes nothing.
 
-**The application holds the rest.** `url` is the text the Administrator pasted; `sheet_id` and `gid`
-are what `keuanganSourceFromUrl` read from it, and the export URL is built from those two alone, so
-the pasted text is never fetched. A source is saved only after the sheet reads and parses, which the
-action checks, not the database. **Who reaches it:** `keuanganSourceCard` and `setKeuanganSource` need
-the Administrator Grant, and the write refuses anyone else itself. `keuanganSourceForRead`, for the
-page, admits whoever `canViewKeuangan` admits (Keuangan, an Administrator, or a Pimpinan by Role) and
-returns only `sheet_id`, `gid` and `updated_at`, never the URL or the setter.
+**There is no `gid`.** The Block B source named one tab; the LPJ reader finds its tabs by name, so
+#600's migration (`0062_keuangan_lpj_workbook`) dropped the column. It also **deleted the row**,
+which pointed at the old Block B copy the new reader cannot read, so after that migration `/keuangan`
+says the source is not set until an Administrator sets the LPJ copy.
+
+**The application holds the rest.** `url` is the text the Administrator pasted; `sheet_id` is what
+`keuanganSourceFromUrl` read from it, and the export URL is built from it alone, so the pasted text
+is never fetched. A source is saved only after the workbook opens and every tab the app reads reads
+cleanly, which the action checks, not the database. **Who reaches it:** `keuanganSourceCard` and
+`setKeuanganSource` need the Administrator Grant, and the write refuses anyone else itself.
+`keuanganSourceForRead`, for the page, admits whoever `canViewKeuangan` admits (Keuangan, an
+Administrator, or a Pimpinan by Role) and returns only `sheet_id` and `updated_at`, never the URL or
+the setter.
 
 ---
 
