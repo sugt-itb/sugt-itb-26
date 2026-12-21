@@ -64,9 +64,12 @@ export async function checkDriveConnectionAction(): Promise<DriveCheckReport> {
   return report;
 }
 
-/** What saving the Keuangan source answered: each tab read and its row count, or why not. */
+/** One tab a save read cleanly: its sheet name and how many rows it holds. */
+export type KeuanganTabRead = { sheet: string; rowCount: number };
+
+/** What saving the Keuangan source answered: each tab read, or why not. */
 export type KeuanganSourceSaveResult =
-  | { ok: true; tabs: { sheet: string; rowCount: number }[] }
+  | { ok: true; tabs: KeuanganTabRead[] }
   | { ok: false; detail: string };
 
 /**
@@ -94,7 +97,7 @@ export async function setKeuanganSourceAction(text: string): Promise<KeuanganSou
   const read = await fetchLpjWorkbook(source);
   if (!read.ok) return { ok: false, detail: read.detail };
 
-  const tabs: { sheet: string; rowCount: number }[] = [];
+  const tabs: KeuanganTabRead[] = [];
   for (const { sheet, result } of readTabs(read.workbook)) {
     if (!result.ok) return { ok: false, detail: `Tab "${sheet}": ${result.detail}` };
     tabs.push({ sheet, rowCount: result.rowCount });

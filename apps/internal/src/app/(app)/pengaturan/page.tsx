@@ -46,8 +46,9 @@ export const maxDuration = 60;
  * ADR-0066), and the online Sessions' Materi list, to rename or delete (#594).
  *
  * Anyone else, a Pimpinan included, gets `forbidden()` and the 403. That is the page's gate; the
- * connect action, the callback, the Keuangan source's save action and the Materi actions each re-check Administrator themselves, because a layout or page
- * does not run before a Server Action or a Route Handler. The sidebar hides the link from the same
+ * connect action, the callback, the Keuangan source's save action and the Materi actions each
+ * re-check Administrator themselves, because a layout or page does not run before a Server Action or
+ * a Route Handler. The sidebar hides the link from the same
  * people, so the 403 is only ever reached by a direct URL.
  */
 export default async function Page({ searchParams }: PageProps<"/pengaturan">) {

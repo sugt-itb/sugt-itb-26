@@ -3,7 +3,6 @@ import {
   errorCellsIn,
   partText,
   sheetHyperlinks,
-  type WorkbookSheet,
   workbookSheets,
   zipParts,
 } from "-/lib/xlsx-parts";
@@ -20,7 +19,7 @@ import {
   TabError,
 } from "./sheet";
 import type { KeuanganSource } from "./source";
-import { LPJ_TABS, type LpjTabSlug } from "./tabs";
+import { lpjTab, type LpjTabSlug } from "./tabs";
 
 /**
  * **The `/keuangan` reader: Finance's LPJ workbook, read as one `.xlsx` export** (#600, ADR-0066).
@@ -31,8 +30,8 @@ import { LPJ_TABS, type LpjTabSlug } from "./tabs";
  * file's XML itself (`-/lib/xlsx-parts`): a cell's hyperlink (the evidence links to Drive files), an
  * error value such as `#REF!`, and whether a tab is hidden. A formula cell is its cached value.
  *
- * **Tabs are read by exact name**, trimmed, from `LPJ_TABS` (`./tabs.ts`). A hidden tab is never read, nor are
- * `Pagu RAB`, `Kode dan Bukti` or anything else the list does not name.
+ * **Tabs are read by exact name**, trimmed, from `LPJ_TABS` (`./tabs.ts`). A hidden tab is never
+ * read, nor are `Pagu RAB`, `Kode dan Bukti` or anything else the list does not name.
  *
  * **Each tab fails on its own.** A tab that is missing, or whose layout has drifted, is a
  * `TabFailure` while the others still read. Failing to fetch or open the workbook fails the whole
@@ -46,15 +45,13 @@ export type LpjWorkbook = { rekap: TabResult<RekapTab> };
 /** The read: each tab's own result, or a failure to fetch or open the workbook at all. */
 export type LpjWorkbookResult = { ok: true; workbook: LpjWorkbook } | TabFailure;
 
-const sheetNameOf = (slug: LpjTabSlug) => LPJ_TABS.find((tab) => tab.slug === slug)!.sheet;
-
 /**
  * Every tab {@link LpjWorkbook} holds, with its sheet name: what `/pengaturan` checks before it stores
  * a source, and lists in its confirmation.
  */
 export function readTabs(workbook: LpjWorkbook): { sheet: string; result: TabResult<unknown> }[] {
   return (Object.keys(workbook) as (keyof LpjWorkbook)[]).map((slug) => ({
-    sheet: sheetNameOf(slug),
+    sheet: lpjTab(slug).sheet,
     result: workbook[slug],
   }));
 }
@@ -77,13 +74,27 @@ function linkTarget(target: string | undefined): string | null {
   }
 }
 
-/** `read-excel-file`'s value as a {@link SheetCell}; empty text is an empty cell. */
+/**
+ * `read-excel-file`'s value as a {@link SheetCell}. Text is kept as written, untrimmed; text that is
+ * only whitespace is an empty cell.
+ */
 function cellOf(value: CellValue | null, link: string | null): SheetCell | null {
   if (value === null) return null;
   if (value instanceof Date) return { kind: "date", day: value.toISOString().slice(0, 10), link };
   if (typeof value === "number") return { kind: "number", value, link };
   if (typeof value === "boolean") return { kind: "text", text: value ? "TRUE" : "FALSE", link };
-  return value === "" ? null : { kind: "text", text: value, link };
+  return value.trim() === "" ? null : { kind: "text", text: value, link };
+}
+
+/** The zip's parts and the workbook's tabs, or `null` when the bytes are no `.xlsx`. */
+function openWorkbook(bytes: Uint8Array) {
+  try {
+    const parts = zipParts(bytes);
+    const sheets = workbookSheets(parts);
+    return sheets ? { parts, sheets } : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -91,21 +102,14 @@ function cellOf(value: CellValue | null, link: string | null): SheetCell | null 
  * every rule is testable without a network.
  */
 export async function readLpjWorkbook(bytes: Uint8Array): Promise<LpjWorkbookResult> {
-  let parts: ReturnType<typeof zipParts>;
-  let sheets: WorkbookSheet[] | null;
-  try {
-    parts = zipParts(bytes);
-    sheets = workbookSheets(parts);
-  } catch {
-    sheets = null;
-  }
-  if (!sheets) return failure("Berkas dari spreadsheet bukan workbook .xlsx yang dapat dibuka.");
-  const opened = { parts: parts!, sheets };
+  const opened = openWorkbook(bytes);
+  if (!opened) return failure("Berkas dari spreadsheet bukan workbook .xlsx yang dapat dibuka.");
+  const { parts, sheets } = opened;
 
   /** The named tab's grid, with hyperlinks and error values laid over `read-excel-file`'s values. */
   async function gridOf(slug: LpjTabSlug): Promise<SheetGrid> {
-    const name = sheetNameOf(slug);
-    const named = opened.sheets.filter((sheet) => sheet.name.trim() === name);
+    const name = lpjTab(slug).sheet;
+    const named = sheets.filter((sheet) => sheet.name.trim() === name);
     const visible = named.filter((sheet) => !sheet.hidden);
     if (named.length === 0) fail(`Tab "${name}" tidak ditemukan.`);
     if (visible.length === 0) fail(`Tab "${name}" tersembunyi.`);
@@ -114,12 +118,12 @@ export async function readLpjWorkbook(bytes: Uint8Array): Promise<LpjWorkbookRes
 
     let values: (CellValue | null)[][];
     try {
-      values = await readSheet(bytes, sheet.name);
+      values = await readSheet(bytes, sheet.name, { trim: false });
     } catch {
       return fail(`Tab "${name}" tidak dapat dibaca.`);
     }
-    const xml = partText(opened.parts, sheet.path);
-    const links = sheetHyperlinks(opened.parts, sheet.path, xml);
+    const xml = partText(parts, sheet.path);
+    const links = sheetHyperlinks(parts, sheet.path, xml);
     const rows = values.map((row, index) =>
       row.map((value, column) => cellOf(value, linkTarget(links.get(cellKey(index + 1, column))))),
     );

@@ -81,6 +81,7 @@ describe("fetching the workbook", () => {
 
   it("asks for the whole workbook as .xlsx, from the id alone, fresh and with a timeout", async () => {
     const fetch = stubFetch(() => xlsxResponse(lpjWorkbook()));
+    const timeout = vi.spyOn(AbortSignal, "timeout");
 
     const result = await fetchLpjWorkbook({ sheetId: "made-up-id" });
 
@@ -89,8 +90,10 @@ describe("fetching the workbook", () => {
     expect(String(input)).toBe(
       "https://docs.google.com/spreadsheets/d/made-up-id/export?format=xlsx",
     );
-    expect(init).toMatchObject({ cache: "no-store", signal: expect.any(AbortSignal) });
+    expect(timeout).toHaveBeenCalledWith(15_000);
+    expect(init).toMatchObject({ cache: "no-store", signal: timeout.mock.results[0]!.value });
     expect(rekapOf(result).tables).toHaveLength(2);
+    timeout.mockRestore();
   });
 
   it.each([
@@ -181,7 +184,9 @@ describe("opening the workbook", () => {
       { name: " Rekap Blok A-B-E ", rows: rekapRows() },
     ]);
 
-    expect(rekapOf(await readLpjWorkbook(bytes)).title).toEqual([text("Rekap Anggaran Contoh")]);
+    expect(rekapOf(await readLpjWorkbook(bytes)).tables[0].title).toEqual([
+      text("Rekap Anggaran Contoh"),
+    ]);
   });
 
   it("fails only the Rekap tab when it is missing, and the read itself still succeeds", async () => {
@@ -268,7 +273,6 @@ describe("the Rekap tab", () => {
   it("reads the title, the as-of line and both tables in sheet order, every row as written", async () => {
     const rekap = rekapOf(await readLpjWorkbook(lpjWorkbook()));
 
-    expect(rekap.title).toEqual([text("Rekap Anggaran Contoh")]);
     expect(rekap.asOf).toEqual([
       text("Realisasi"),
       { kind: "date", day: "2026-11-18", link: null },
@@ -310,6 +314,26 @@ describe("the Rekap tab", () => {
     expect(first.rows[3]!.cells.Sisa).toEqual(text("=C9-D9"));
     // Nothing is summed or checked: the TOTAL row is whatever the sheet says.
     expect(first.rows[4]!.cells["Pagu RAB"]).toEqual(number(3_300_000));
+  });
+
+  it("reads a formula cell as the value the sheet cached for it", async () => {
+    const rows = rekapRows();
+    rows[5]![4] = { formula: "C6-D6", cached: 750_000 };
+
+    const [first] = rekapOf(await readLpjWorkbook(lpjWorkbook(rekapSheet(rows)))).tables;
+
+    expect(first.rows[0]!.cells.Sisa).toEqual(number(750_000));
+  });
+
+  it("keeps text exactly as written, and a cell of only spaces blank", async () => {
+    const rows = rekapRows();
+    rows[5]![1] = "  Persiapan Contoh\nbaris kedua ";
+    rows[5]![6] = "   ";
+
+    const [first] = rekapOf(await readLpjWorkbook(lpjWorkbook(rekapSheet(rows)))).tables;
+
+    expect(first.rows[0]!.cells.Uraian).toEqual(text("  Persiapan Contoh\nbaris kedua "));
+    expect(first.rows[0]!.cells.Sumber).toBeNull();
   });
 
   it("finds the headers wherever the lines above them end", async () => {

@@ -7,8 +7,8 @@ import type { Person } from "./caller";
 import { requireGrant, requireKeuanganReader } from "./staff-only";
 
 /**
- * **The Keuangan source: which LPJ workbook `/keuangan` reads** (ADR-0064, ADR-0066, #549, #600). One row or none
- * (`keuangan_source`). Split the way `driveConnectionCard` and `driveCredentials` are, by who may see
+ * **The Keuangan source: which LPJ workbook `/keuangan` reads** (ADR-0064, ADR-0066, #549, #600).
+ * One row or none (`keuangan_source`). Split the way `driveConnectionCard` and `driveCredentials` are, by who may see
  * what: the Administrator's `/pengaturan` card sees everything, and the page's readers see only what
  * the read needs. The URL as pasted and who set it never leave the card.
  */

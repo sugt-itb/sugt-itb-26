@@ -2,8 +2,8 @@ import { crc32, deflateRawSync } from "node:zlib";
 
 /**
  * **A hand-made `.xlsx` for tests** (#600). `write-excel-file` writes values and styles but no cell
- * hyperlinks, hidden sheets or error cells, and the LPJ workbook reader reads all three, so this writes
- * the few XML parts itself: one sheet part per tab, its relationships when it holds a link, a styles
+ * hyperlinks, hidden sheets or error cells, and the LPJ workbook reader reads all three, so this
+ * writes the few XML parts itself: one sheet part per tab, its relationships when it holds a link, a styles
  * part with the two number formats the reader cares about (a date, a percentage), and the workbook
  * that names the tabs in order. Made-up data only: the repo is public.
  */
@@ -16,6 +16,7 @@ export type XlsxCell =
   | { date: string }
   | { percent: number }
   | { error: string }
+  | { formula: string; cached: number }
   | { text: string; link: string };
 
 export type XlsxSheet = {
@@ -70,6 +71,8 @@ function sheetXml(sheet: XlsxSheet): { xml: string; links: string[] } {
         cells.push(`<c r="${r}" s="1"><v>${excelSerial(cell.date)}</v></c>`);
       } else if ("percent" in cell) {
         cells.push(`<c r="${r}" s="2"><v>${cell.percent}</v></c>`);
+      } else if ("formula" in cell) {
+        cells.push(`<c r="${r}"><f>${escapeXml(cell.formula)}</f><v>${cell.cached}</v></c>`);
       } else if ("error" in cell) {
         cells.push(`<c r="${r}" t="e"><f>1/0</f><v>${escapeXml(cell.error)}</v></c>`);
       } else {

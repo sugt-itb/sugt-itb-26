@@ -3,14 +3,15 @@ import { fail, type SheetCell, type SheetGrid, textOf } from "./sheet";
 /**
  * **The Rekap tab of the LPJ workbook (`Rekap Blok A-B-E`)** (#600). It holds, in order:
  *
- * - a title line, note lines, and an **as-of line** (`Realisasi <date>`) — the title and the as-of
- *   line are kept, the notes are not shown;
+ * - a title line, note lines, and an **as-of line** (`Realisasi <date>`) — the title, which titles
+ *   the first table, and the as-of line are kept; the notes are not shown;
  * - a first table under the header `Blok | Uraian | Pagu RAB | Realisasi | Sisa | Serapan | Sumber`:
  *   a row per Blok, Blok B's Klaster beneath it, a `TOTAL` row and a remainder row;
  * - a second table, with its own title line (`Milestones 100%`) and the same header.
  *
  * Both tables are read in sheet order, every row as written: a blank cell stays blank, and a money or
- * percentage cell holding text keeps its text. Nothing is summed or checked against anything.
+ * percentage cell holding text keeps its text. Only the seven columns are read: a cell beside the
+ * table, outside every header, is not shown. Nothing is summed or checked against anything.
  *
  * **What fails the tab:** a header row that is not exactly the seven columns once each, or not
  * exactly two header rows, or a second table with no title line straight above its header. Header
@@ -37,8 +38,6 @@ export type RekapRow = { sheetRow: number; cells: Record<RekapColumn, SheetCell 
 export type RekapTable = { title: SheetCell[]; rows: RekapRow[] };
 
 export type RekapTab = {
-  /** The tab's first line, which titles the first table too. */
-  title: SheetCell[];
   /** The line opening `Realisasi`, when the tab has one. */
   asOf: SheetCell[] | null;
   tables: [RekapTable, RekapTable];
@@ -127,11 +126,7 @@ export function readRekap(grid: SheetGrid): { tab: RekapTab; rowCount: number } 
     { title: secondTitle, rows: tableRows(grid, secondColumns, second + 1, grid.rows.length) },
   ];
   return {
-    tab: {
-      title,
-      asOf,
-      tables,
-    },
+    tab: { asOf, tables },
     rowCount: tables[0].rows.length + tables[1].rows.length,
   };
 }

@@ -54,7 +54,7 @@ export function partText(parts: Map<string, () => Uint8Array>, path: string): st
 }
 
 /** The attributes of one XML start tag, by name, namespace prefix dropped. */
-export function attributes(tag: string): Map<string, string> {
+function attributes(tag: string): Map<string, string> {
   const found = new Map<string, string>();
   for (const [, name, double, single] of tag.matchAll(/([\w:]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
     found.set(name!.replace(/^.*:/, ""), double ?? single ?? "");
@@ -63,7 +63,7 @@ export function attributes(tag: string): Map<string, string> {
 }
 
 /** The five entities XML predefines, and numeric character references. */
-export function unescapeXml(text: string): string {
+function unescapeXml(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (whole, entity: string) => {
     const lower = entity.toLowerCase();
     if (lower.startsWith("#x")) return String.fromCodePoint(parseInt(lower.slice(2), 16));
@@ -116,10 +116,10 @@ export function workbookSheets(parts: Map<string, () => Uint8Array>): WorkbookSh
 }
 
 /** A cell's position: its row as Excel numbers it, from 1, and its column, zero-based. */
-export type CellPosition = { row: number; column: number };
+type CellPosition = { row: number; column: number };
 
 /** `B12` → row 12, column 1. `null` for anything else. */
-export function cellPosition(reference: string): CellPosition | null {
+function cellPosition(reference: string): CellPosition | null {
   const match = /^\$?([A-Z]+)\$?(\d+)$/.exec(reference);
   if (!match) return null;
   const column = [...match[1]!].reduce((sum, letter) => sum * 26 + letter.charCodeAt(0) - 64, 0);
@@ -188,8 +188,8 @@ function cellsOfRange(range: string): CellPosition[] {
 }
 
 /**
- * Every cell hyperlink in the sheet at `sheetPath`, by {@link cellKey}: each `<hyperlink ref=… r:id=…>`
- * followed to its external target in the sheet's own relationships part
+ * Every cell hyperlink in the sheet at `sheetPath`, by {@link cellKey}: each
+ * `<hyperlink ref=… r:id=…>` followed to its external target in the sheet's own relationships part
  * (`xl/worksheets/_rels/sheetN.xml.rels`). A link into the workbook itself (`location=`, no `r:id`)
  * is not one; a link over a range applies to each cell in it.
  */

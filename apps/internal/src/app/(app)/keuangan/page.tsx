@@ -1,5 +1,5 @@
 import { formatWibDayIndonesian } from "-/lib/format-wib";
-import { LPJ_TABS, type LpjTabSlug } from "-/lib/keuangan/tabs";
+import { lpjTabOf } from "-/lib/keuangan/tabs";
 import { fetchLpjWorkbook } from "-/lib/keuangan/workbook";
 import { requirePerson } from "-/lib/person";
 import { canViewKeuangan, hasGrant, keuanganSourceForRead } from "@sugt/db/queries";
@@ -36,16 +36,11 @@ export const metadata: Metadata = { title: "Keuangan" };
  */
 export const dynamic = "force-dynamic";
 
-/** The tab `?tab=` names, or Rekap for anything else — absent, repeated or unknown. */
-function tabOf(value: string | string[] | undefined): LpjTabSlug {
-  return LPJ_TABS.find((tab) => tab.slug === value)?.slug ?? "rekap";
-}
-
 export default async function Page({ searchParams }: PageProps<"/keuangan">) {
   const person = await requirePerson();
   if (!canViewKeuangan(person)) forbidden();
 
-  const tab = tabOf((await searchParams).tab);
+  const tab = lpjTabOf((await searchParams).tab);
   const source = await keuanganSourceForRead(person);
   const result = source ? await fetchLpjWorkbook({ sheetId: source.sheetId }) : null;
 
@@ -82,17 +77,15 @@ export default async function Page({ searchParams }: PageProps<"/keuangan">) {
           <Failure error={result.error} />
         ) : (
           result && (
-            <KeuanganTabs tab={tab}>
-              {tab === "rekap" ? (
+            <KeuanganTabs tab={tab.slug}>
+              {tab.slug === "rekap" ? (
                 result.workbook.rekap.ok ? (
                   <RekapView tab={result.workbook.rekap.tab} />
                 ) : (
                   <Failure error={result.workbook.rekap.error} />
                 )
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  Tab {LPJ_TABS.find(({ slug }) => slug === tab)!.label} belum tersedia.
-                </p>
+                <p className="text-sm text-muted-foreground">Tab {tab.label} belum tersedia.</p>
               )}
             </KeuanganTabs>
           )

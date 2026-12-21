@@ -321,8 +321,8 @@ export const PERJADIN_ROLE_LABELS: Record<Role, string> = {
  *   Dashboard Viewer** (`GRANT_IMPLIED_BY`, beside `hasGrant`).
  * - **Dashboard Viewer** — may read the Dashboard, and nothing more. A Pimpinan never holds it —
  *   Grants are Staff-only (ADR-0028); a Pimpinan's Dashboard access comes from their role.
- * - **Keuangan** — reads `/keuangan`, the read-only view of Finance's LPJ workbook (ADR-0064, ADR-0066).
- *   A Pimpinan reads it by Role, as the Dashboard (`canViewKeuangan`).
+ * - **Keuangan** — reads `/keuangan`, the read-only view of Finance's LPJ workbook (ADR-0064,
+ *   ADR-0066). A Pimpinan reads it by Role, as the Dashboard (`canViewKeuangan`).
  *
  * **No other Grant implies another**: Perjadin Editor and Daring Editor do not read the Dashboard,
  * and Keuangan implies nothing.

@@ -9,8 +9,8 @@ import {
 } from "./support/scratch-database";
 
 /**
- * **`/keuangan` moves to the LPJ workbook** (#600, ADR-0066): the migration drops `keuangan_source.gid`,
- * since tabs are now found by name, and deletes the stored row, which pointed at the old Block B copy
+ * **`/keuangan` moves to the LPJ workbook** (#600, ADR-0066): the migration drops
+ * `keuangan_source.gid`, since tabs are now found by name, and deletes the stored row, which pointed at the old Block B copy
  * the new reader cannot read. After it, `/keuangan` says the source is not set until an Administrator
  * sets the LPJ copy. Made-up ids only: the repo is public.
  */

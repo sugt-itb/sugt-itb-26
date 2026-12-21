@@ -19,3 +19,15 @@ export const LPJ_TABS = [
 ] as const;
 
 export type LpjTabSlug = (typeof LPJ_TABS)[number]["slug"];
+
+export type LpjTab = (typeof LPJ_TABS)[number];
+
+/** The tab a slug names. */
+export function lpjTab(slug: LpjTabSlug): LpjTab {
+  return LPJ_TABS.find((tab) => tab.slug === slug)!;
+}
+
+/** The tab `?tab=` names, or Rekap for anything else — absent, repeated or unknown. */
+export function lpjTabOf(value: string | string[] | undefined): LpjTab {
+  return LPJ_TABS.find((tab) => tab.slug === value) ?? LPJ_TABS[0];
+}

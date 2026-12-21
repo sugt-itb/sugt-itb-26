@@ -6,8 +6,8 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
-/** The one place `/keuangan`'s URL is built: Rekap is the bare route, any other tab `?tab=<slug>`. */
-export function keuanganHref(tab: LpjTabSlug): Route {
+/** `/keuangan`'s URL for a tab: Rekap is the bare route, any other tab `?tab=<slug>`. */
+function keuanganHref(tab: LpjTabSlug): Route {
   return tab === "rekap" ? "/keuangan" : (`/keuangan?tab=${tab}` as Route);
 }
 

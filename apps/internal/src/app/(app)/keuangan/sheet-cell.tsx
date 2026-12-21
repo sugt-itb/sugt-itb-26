@@ -32,17 +32,17 @@ const DAY = new Intl.DateTimeFormat("id-ID", {
 });
 
 /** `2026-11-18` → `18 Nov 2026`. */
-export function formatSheetDate(day: string): string {
+function formatSheetDate(day: string): string {
   return DAY.format(new Date(`${day}T00:00:00Z`));
 }
 
 /** `0.804` → `80,4%`. */
-export function formatPercent(fraction: number): string {
+function formatPercent(fraction: number): string {
   return PERCENT.format(fraction);
 }
 
 /** One cell's content, formatted for its column. Empty for an empty cell. */
-export function SheetValue({ cell, kind = "text" }: { cell: SheetCell | null; kind?: ColumnKind }) {
+function CellContent({ cell, kind = "text" }: { cell: SheetCell | null; kind?: ColumnKind }) {
   if (cell === null) return null;
 
   let content: React.ReactNode;
@@ -89,7 +89,7 @@ export function SheetTableCell({ cell, kind }: { cell: SheetCell | null; kind: C
         kind === "text" ? "whitespace-pre-line" : "text-right whitespace-nowrap tabular-nums"
       }
     >
-      <SheetValue
+      <CellContent
         cell={cell}
         kind={kind}
       />
@@ -103,7 +103,7 @@ export function SheetLine({ cells }: { cells: SheetCell[] }) {
     // A line is a fixed slice of the sheet; its cells never reorder, so the index is a stable key.
     <Fragment key={index}>
       {index > 0 && " "}
-      <SheetValue cell={cell} />
+      <CellContent cell={cell} />
     </Fragment>
   ));
 }
