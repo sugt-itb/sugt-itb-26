@@ -40,7 +40,10 @@ export default async function Page() {
       {form.schools.length === 0 ? (
         <p className="p-4 text-sm text-muted-foreground sm:p-7">Belum ada Sekolah.</p>
       ) : (
-        <ArrangeOnlineSessionForm schools={form.schools} />
+        <ArrangeOnlineSessionForm
+          schools={form.schools}
+          materials={form.materials}
+        />
       )}
     </div>
   );

@@ -241,6 +241,12 @@ export async function addSession(fixture: SessionFixture) {
   return session!;
 }
 
+/** One Materi on the shared list (#592), with a made-up name: this repository is public. */
+export async function addSessionMaterial(name: string) {
+  const [material] = await db.insert(schema.sessionMaterial).values({ name }).returning();
+  return material!;
+}
+
 export type OfflineSessionFixture = {
   schoolId: string;
   heldOn: string;
@@ -793,6 +799,7 @@ export async function resetDatabase() {
       public."sub_cluster",
       public."school",
       public."session",
+      public."session_material",
       public."class_record",
       public."session_record",
       public."participant_feedback",

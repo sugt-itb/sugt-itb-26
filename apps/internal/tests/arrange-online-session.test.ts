@@ -74,6 +74,7 @@ function payload(schoolId: string, overrides: Record<string, unknown> = {}) {
     endsAt: "11:00",
     pengajarSiswaName: "Prof. Bagus",
     pengajarGtkMsName: "Dr. Sari",
+    materialId: null,
     ...overrides,
   };
 }

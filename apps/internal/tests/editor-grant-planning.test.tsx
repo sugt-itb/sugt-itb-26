@@ -133,6 +133,7 @@ const onlineInput = (schoolId: string) => ({
   endsAt: "10:00",
   pengajarSiswaName: "Prof. Bagus",
   pengajarGtkMsName: "Dr. Sari",
+  materialId: null,
 });
 
 /** The Perjadin Editor's guarded queries, called as `caller`, against `place()`'s rows. */

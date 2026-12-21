@@ -1,8 +1,9 @@
 "use client";
 
 import { arrangeOnlineSessionAction } from "-/app/(app)/sesi-daring/baru/actions";
+import { MaterialCombobox } from "-/components/material-combobox";
 import { SchoolCombobox } from "-/components/single-select-combobox";
-import type { SchoolOption } from "@sugt/db/queries";
+import type { SchoolOption, SessionMaterialOption } from "@sugt/db/queries";
 import { Alert, AlertDescription, AlertTitle } from "@sugt/ui/components/alert";
 import { Button } from "@sugt/ui/components/button";
 import { Input } from "@sugt/ui/components/input";
@@ -22,8 +23,8 @@ import { useId, useState, useTransition } from "react";
  * Pengajar are **cohort-named**: one Siswa professor and one GTK-MS professor, one free-text name each,
  * both required — not a chip list. **No Aliran, no PIC and no Peserta selector (#318, #284):** both
  * cohorts are always taught, and delivery tracks neither Stream nor a PIC. The fields are Sekolah,
- * Tanggal (WIB, no future dates), Jam Mulai and Jam Selesai (both WIB, strictly ordered), and the two
- * Pengajar.
+ * Tanggal (WIB, no future dates), Jam Mulai and Jam Selesai (both WIB, strictly ordered), the two
+ * Pengajar, and an optional **Materi** (#593) picked or added in `MaterialCombobox`.
  *
  * A client component because every field is editable and none of that state is worth a URL. The
  * Schools arrive from the server as props; nothing here fetches. The Server Action is called with a
@@ -35,14 +36,15 @@ import { useId, useState, useTransition } from "react";
  * list — no stay-on-page "record another" state (#318).
  */
 function ArrangeOnlineSessionForm(
-  props:
+  props: { materials: SessionMaterialOption[] } & (
     | /** Detail Sekolah pins the School. */ { school: SchoolOption; schools?: never }
     | /** The standalone screen offers a searchable picker. */ {
         school?: never;
         schools: SchoolOption[];
-      },
+      }
+  ),
 ) {
-  const { school, schools } = props;
+  const { school, schools, materials } = props;
   const router = useRouter();
   const [schoolId, setSchoolId] = useState(school?.id ?? "");
   const [heldOn, setHeldOn] = useState("");
@@ -51,6 +53,8 @@ function ArrangeOnlineSessionForm(
   // The two cohort-named Pengajar (#318), one free-text name each, both required.
   const [pengajarSiswaName, setPengajarSiswaName] = useState("");
   const [pengajarGtkMsName, setPengajarGtkMsName] = useState("");
+  // Optional (#593): `null` is Tanpa materi, and the submit guard does not look at it.
+  const [materialId, setMaterialId] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
 
@@ -60,6 +64,7 @@ function ArrangeOnlineSessionForm(
   const endTimeId = useId();
   const pengajarSiswaId = useId();
   const pengajarGtkMsId = useId();
+  const materialFieldId = useId();
 
   // Today in WIB (`YYYY-MM-DD`) — the zone an online Session's date is a day in. Caps the date input
   // and mirrors the query's future-date guard, which is measured in the same zone.
@@ -88,6 +93,7 @@ function ArrangeOnlineSessionForm(
         endsAt,
         pengajarSiswaName,
         pengajarGtkMsName,
+        materialId,
       });
 
       if (result.outcome === "recorded") {
@@ -102,7 +108,9 @@ function ArrangeOnlineSessionForm(
           ? "Tanggal tidak boleh di masa depan — Sesi daring dicatat setelah terlaksana."
           : result.outcome === "end-before-start"
             ? "Jam selesai harus setelah jam mulai."
-            : "Sesi belum tersimpan. Periksa isian, lalu simpan lagi.",
+            : result.outcome === "unknown-material"
+              ? "Materi itu sudah dihapus. Pilih Materi lain, lalu simpan lagi."
+              : "Sesi belum tersimpan. Periksa isian, lalu simpan lagi.",
       );
     });
   }
@@ -214,6 +222,21 @@ function ArrangeOnlineSessionForm(
             value={pengajarGtkMsName}
             onChange={(event) => {
               setPengajarGtkMsName(event.target.value);
+            }}
+          />
+        </Field>
+
+        <Field
+          id={materialFieldId}
+          label="Materi"
+        >
+          <MaterialCombobox
+            id={materialFieldId}
+            materials={materials}
+            value={materialId}
+            onValueChange={(next) => {
+              setMaterialId(next);
+              setRefusal(null);
             }}
           />
         </Field>

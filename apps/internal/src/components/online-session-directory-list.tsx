@@ -32,7 +32,8 @@ import { useMemo, useState } from "react";
  * scrolls, and a row opens its Session. **Only Tanggal sorts** — newest first, a click flips it — so
  * the other headers are the plain `TableHead`, with no button and no icon to suggest otherwise. The
  * two time columns name WIB once in the header, since an online Session is always WIB (#283), and the
- * cells show the bare `HH:MM`.
+ * cells show the bare `HH:MM`. **Materi** (#593) shows the Session's Materi, or "—"; it neither sorts
+ * nor is searched.
  */
 function OnlineSessionDirectoryList({ sessions }: { sessions: DirectoryOnlineSession[] }) {
   const [query, setQuery] = useState("");
@@ -85,6 +86,7 @@ function OnlineSessionDirectoryList({ sessions }: { sessions: DirectoryOnlineSes
                 </SortableTableHead>
                 <TableHead>Jam Mulai (WIB)</TableHead>
                 <TableHead>Jam Selesai (WIB)</TableHead>
+                <TableHead>Materi</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
             </StickyTableHeader>
@@ -113,6 +115,9 @@ function OnlineSessionDirectoryList({ sessions }: { sessions: DirectoryOnlineSes
                   </TableCell>
                   <TableCell className="text-muted-foreground tabular-nums">
                     {session.endsAt === null ? "—" : formatWallClockTime(session.endsAt)}
+                  </TableCell>
+                  <TableCell className="whitespace-normal text-muted-foreground">
+                    {session.materialName ?? "—"}
                   </TableCell>
                   <TableCell>
                     <SessionStatusBadge status={session.status} />

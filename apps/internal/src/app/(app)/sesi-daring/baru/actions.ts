@@ -4,8 +4,10 @@ import { requirePerson } from "-/lib/person";
 import { staffSurface } from "-/lib/staff-surface";
 import {
   arrangeOnlineSession,
+  createSessionMaterial,
   type ArrangeOnlineSessionInput,
   type ArrangeOnlineSessionResult,
+  type CreateSessionMaterialResult,
 } from "@sugt/db/queries";
 
 /**
@@ -34,4 +36,18 @@ export async function arrangeOnlineSessionAction(
   const person = await requirePerson();
 
   return staffSurface(() => arrangeOnlineSession(person, input));
+}
+
+/**
+ * **Add a Materi** to the shared list (#592), for `MaterialCombobox` on the record form and the edit
+ * dialog (#593).
+ * `createSessionMaterial` holds the Daring Editor check. The new Materi exists from this moment,
+ * even if the form it was added from is then cancelled; an Administrator removes unused ones.
+ */
+export async function createSessionMaterialAction(
+  name: string,
+): Promise<CreateSessionMaterialResult> {
+  const person = await requirePerson();
+
+  return staffSurface(() => createSessionMaterial(person, name));
 }
