@@ -1,7 +1,7 @@
 import { REKAP_COLUMNS, type RekapColumn, type RekapTab } from "-/lib/keuangan/rekap";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@sugt/ui/components/table";
 
-import { type ColumnKind, SheetLine, SheetTableCell } from "./sheet-cell";
+import { type ColumnKind, isFigure, SheetLine, SheetTableCell } from "./sheet-cell";
 
 /** How each Rekap column is formatted. Sisa is money whose negatives are marked. */
 const KIND: Record<RekapColumn, ColumnKind> = {
@@ -43,7 +43,7 @@ export function RekapView({ tab }: { tab: RekapTab }) {
                 {REKAP_COLUMNS.map((column) => (
                   <TableHead
                     key={column}
-                    className={KIND[column] === "text" ? undefined : "text-right"}
+                    className={isFigure(KIND[column]) ? "text-right" : undefined}
                   >
                     {column}
                   </TableHead>

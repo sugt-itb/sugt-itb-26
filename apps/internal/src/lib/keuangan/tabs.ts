@@ -22,6 +22,15 @@ export type LpjTabSlug = (typeof LPJ_TABS)[number]["slug"];
 
 export type LpjTab = (typeof LPJ_TABS)[number];
 
+/** The Blok tabs read today, each by the Blok reader (#601). Blok B and D join with theirs (#602). */
+export const READ_BLOK_TABS = ["blok-a", "blok-c", "blok-e", "blok-f"] as const;
+
+export type ReadBlokSlug = (typeof READ_BLOK_TABS)[number];
+
+/** Whether a tab is one of {@link READ_BLOK_TABS}. */
+export const isReadBlok = (slug: LpjTabSlug): slug is ReadBlokSlug =>
+  (READ_BLOK_TABS as readonly string[]).includes(slug);
+
 /** The tab a slug names. */
 export function lpjTab(slug: LpjTabSlug): LpjTab {
   return LPJ_TABS.find((tab) => tab.slug === slug)!;

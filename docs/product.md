@@ -1313,9 +1313,29 @@ workbook, are read-only, are not a trip's Uang Perjalanan Terpakai, and when the
   then **Milestones 100%**. Both have the columns **Blok**, **Uraian**, **Pagu RAB**, **Realisasi**,
   **Sisa**, **Serapan** and **Sumber**, and every row is shown as written, in sheet order, blank cells
   blank.
-- **The Blok tabs** say `Tab Blok A belum tersedia.` until
-  [#601](https://github.com/sugt-itb/sugt-itb-26/issues/601) and
-  [#602](https://github.com/sugt-itb/sugt-itb-26/issues/602) land.
+- **Blok A, C, E and F** ([#601](https://github.com/sugt-itb/sugt-itb-26/issues/601)) each show:
+  - **a summary** from the tab's Blok row: its **Uraian**, **Pagu RAB**, **Realisasi**, **Sisa** and
+    **Status**, as written even where they look odd (another Blok's name, a formula written as text);
+  - **its Budget Lines** in sheet order, collapsed: **Kode**, **Uraian**, **Nilai**, **Pagu RAB**,
+    **Realisasi**, **Sisa**, **Status** and **Keterangan**. Nilai is filled only for a line that
+    carries one of its own;
+  - **opening a line** expands it in place, with no further loading, to its **Expenditures**:
+    **Tanggal**, **Uraian**, **Sifat**, **Nilai**, **Bukti** and **Keterangan**. A line with none has
+    nothing to open;
+  - **Expenditures directly under the Blok** (Blok C's `C.13` after its last Budget Line) stand in
+    their sheet position, open, with their **Kode**;
+  - **Bukti** is a link to the cell's Drive file, opening in a new tab, labelled with the cell's text;
+    text with no link is plain;
+  - **Status** is a badge with Finance's text: `⚠…` in the destructive colour, `Belum ada…` muted, `OK`
+    and anything else neutral.
+
+  The tabs label two columns differently (`Sifat` or `Link Bukti`, `Nama file bukti` or
+  `Link / nama file bukti`); both spellings read, and any other fails the tab. So does a row that is
+  neither a Budget Line (a Pagu RAB, Realisasi, Sisa or Status) nor an Expenditure (a Nilai
+  transaksi).
+
+- **Blok B and D** say `Tab Blok B belum tersedia.` until
+  [#602](https://github.com/sugt-itb/sugt-itb-26/issues/602) lands.
 - **Shown as written, never checked.** The workbook does not reconcile with itself, and the page
   does not try: no total is recomputed or compared, and labels and Finance's own text appear exactly
   as in the sheet. A money, percentage or date cell holding text — an error value such as `#REF!`, a
@@ -1331,7 +1351,7 @@ Administrator also gets a link to `/pengaturan`; nobody else does.
 
 **When the workbook cannot be read** — the copy is no longer link-shared, the export fails, the file
 does not open — the page shows `Gagal memuat data keuangan dari spreadsheet` once, and no tabs.
-**When one tab has drifted** — it is missing, or a header it needs is missing or written twice — that
+**When one tab has drifted** — it is missing, a header it needs is missing or written twice, or a row fits no kind — that
 tab shows the same sentence and nothing of it, never part of it, while the other tabs still open.
 The specific reason is shown on `/pengaturan`, not here.
 
@@ -1339,7 +1359,7 @@ The specific reason is shown on `/pengaturan`, not here.
 an Administrator pastes the LPJ workbook's address. A `gid` in it is ignored, since tabs are found by
 name. It is saved only if the workbook opens and every tab the page reads reads cleanly; otherwise
 the card says why, naming the tab and the row or column, and the previous source stays. After saving,
-the card lists each tab it read and its rows (`Tersimpan. Tab terbaca: Rekap Blok A-B-E (7 baris).`).
+the card lists each tab it read and its rows (`Tersimpan. Tab terbaca: Rekap Blok A-B-E (7 baris), Blok A (40 baris), …`): Rekap and Blok A, C, E and F today.
 The address and who set it are shown there only. Setting the LPJ copy is
 [#603](https://github.com/sugt-itb/sugt-itb-26/issues/603).
 

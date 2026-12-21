@@ -11,7 +11,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { digestOf, FORBIDDEN } from "./support/drive";
 import { addPerson, resetDatabase, withGrant } from "./support/fixtures";
-import { lpjWorkbook, REKAP_HEADER, rekapRows, rekapSheet } from "./support/lpj";
+import {
+  blokHeader,
+  blokRows,
+  blokSheet,
+  lpjWorkbook,
+  REKAP_HEADER,
+  rekapRows,
+  rekapSheet,
+} from "./support/lpj";
 import type { XlsxCell } from "./support/xlsx";
 
 /**
@@ -127,6 +135,19 @@ describe("saving the Keuangan source", () => {
       workbook(undefined, { rekap: false }),
       'Tab "Rekap Blok A-B-E": Tab "Rekap Blok A-B-E" tidak ditemukan.',
     ],
+    [
+      "a Blok tab has drifted",
+      lpjWorkbook(undefined, {
+        E: blokSheet(
+          "E",
+          "sifat",
+          blokRows("E", "sifat").map((row, index) =>
+            index === 3 ? blokHeader("sifat").filter((cell) => cell !== "Status") : row,
+          ),
+        ),
+      }),
+      'Tab "Blok E": Baris 4: kolom "Status" tidak ada di kepala tabel.',
+    ],
   ])("keeps the old source and names the tab and the reason when %s", async (_, body, detail) => {
     const admin = await staff("Staff", "ani@itb.ac.id", ["Administrator"]);
     vi.mocked(requirePerson).mockResolvedValue(admin);
@@ -168,7 +189,16 @@ describe("saving the Keuangan source", () => {
 
     const result = await setKeuanganSourceAction(`  ${NEW_URL}\n`);
 
-    expect(result).toEqual({ ok: true, tabs: [{ sheet: "Rekap Blok A-B-E", rowCount: 7 }] });
+    expect(result).toEqual({
+      ok: true,
+      tabs: [
+        { sheet: "Rekap Blok A-B-E", rowCount: 7 },
+        { sheet: "Blok A", rowCount: 10 },
+        { sheet: "Blok C", rowCount: 10 },
+        { sheet: "Blok E", rowCount: 10 },
+        { sheet: "Blok F", rowCount: 10 },
+      ],
+    });
     // Both pages that show the source re-render with the new one.
     expect(revalidatePath).toHaveBeenCalledWith("/pengaturan");
     expect(revalidatePath).toHaveBeenCalledWith("/keuangan");
