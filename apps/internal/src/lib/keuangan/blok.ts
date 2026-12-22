@@ -3,8 +3,10 @@ import {
   fail,
   headerColumns,
   headerRows,
+  headingsOf,
   type SheetCell,
   type SheetGrid,
+  type SheetHeading,
   type SheetRow,
   type TableHeader,
   tableHeader,
@@ -22,7 +24,7 @@ import {
  * **Every row below it is classified**, or the tab fails:
  *
  * - **the Blok header row** — the first, whose `Kode` starts `Blok `. Its figures and Status are the
- *   tab's summary, shown as written even where they are odd;
+ *   Blok's own, shown as written even where they are odd;
  * - **a Moda row** (#607) — Finance's subtotal of a Budget Line's spending by transport mode ("moda" is
  *   the workbook's word): a Realisasi with no `Kode`, Nilai transaksi, Pagu RAB, Sisa or Status, and an
  *   Uraian that is blank or starts `·`. It belongs to the Budget Line above it, never starting or ending
@@ -113,6 +115,9 @@ export type BlokEntry =
 export type KlasterTable = { title: SheetCell[] | null; rows: KlasterRow[] };
 
 export type BlokTab = {
+  /** The detail table's columns as this tab heads and orders them. */
+  headings: SheetHeading<BlokColumn>[];
+  /** The Blok header row. */
   header: BlokRow;
   entries: BlokEntry[];
   /** Blok B's Klaster table; `null` on every other tab. */
@@ -381,5 +386,6 @@ function readDetail(
   }
 
   if (header === null) fail(`Tidak ada baris Blok di bawah kepala tabel baris ${headerIndex + 1}.`);
-  return { tab: { header: header!, entries, klaster: null }, rowCount, headerIndex };
+  const headings = headingsOf(grid.rows[headerIndex]!, columns);
+  return { tab: { headings, header: header!, entries, klaster: null }, rowCount, headerIndex };
 }

@@ -1313,65 +1313,69 @@ workbook, are read-only, are not a trip's Uang Perjalanan Terpakai, and when the
   then **Milestones 100%**. Both have the columns **Blok**, **Uraian**, **Pagu RAB**, **Realisasi**,
   **Sisa**, **Serapan** and **Sumber**, and every row is shown as written, in sheet order, blank cells
   blank.
-- **Blok A, C, E and F** ([#601](https://github.com/sugt-itb/sugt-itb-26/issues/601)) each show:
-  - **a summary** from the tab's Blok row: its **Uraian**, **Pagu RAB**, **Realisasi**, **Sisa** and
-    **Status**, as written even where they look odd (another Blok's name, a formula written as text);
-  - **its Budget Lines** in sheet order, collapsed: **Kode**, **Uraian**, **Nilai**, **Pagu RAB**,
-    **Realisasi**, **Sisa**, **Status** and **Keterangan**. Nilai is filled only for a line that
-    carries one of its own;
-  - **opening a line** expands it in place, with no further loading, to its **Expenditures**:
-    **Tanggal**, **Uraian**, **Sifat**, **Nilai**, **Bukti** and **Keterangan**. A line
-    holding no rows has nothing to open;
-  - **Expenditures directly under the Blok** (Blok C's `C.13` after its last Budget Line) stand in
-    their sheet position, open, with their **Kode**;
-  - **Bukti** is a link to the cell's Drive file, opening in a new tab, labelled with the cell's text;
-    text with no link is plain;
+- **Each Blok tab is one flat table, laid out as the sheet's own**
+  ([#601](https://github.com/sugt-itb/sugt-itb-26/issues/601),
+  [#602](https://github.com/sugt-itb/sugt-itb-26/issues/602),
+  [#608](https://github.com/sugt-itb/sugt-itb-26/issues/608)): every row, whatever its level, is a row
+  of it with every column, in sheet order, the **Blok row** first. A cell empty in the sheet is empty
+  here, an Expenditure's missing Kode included.
+  - **The headings are the tab's own header row**, in its words and order: **Kode**, **Uraian**,
+    **Tanggal**, **Sifat**, **Nilai transaksi**, **Pagu RAB**, **Realisasi**, **Sisa**, **Status**,
+    **Nama file bukti** and **Keterangan** in Blok A and E. The other four head the Sifat column
+    `Link Bukti` and the evidence column `Link / nama file bukti`, and so does the page. Any other
+    spelling of a heading fails the tab.
+  - **Levels are told apart by weight and shade, not position**: the Blok row, Kelompok rows, Budget
+    Lines, Luring rows and the grand total stand out from Expenditures and transport subtotals. The page
+    adds no indentation; the spaces Finance indents with (`   · Kereta api (KAI)`, Rekap's `   B · K1`)
+    are kept.
+  - **One level collapses**, the outermost: a **Budget Line** in Blok A, C, E and F, a **Kelompok** in
+    Blok B and D, and there also a line directly under the Blok (`D.Expo`). Opening one shows
+    everything under it, with no toggle inside and nothing further to load. All start closed, and
+    **Buka semua** and **Tutup semua** above the table open and close every one. A row with nothing
+    under it has no toggle, and a tab with nothing to open has neither button. The Blok row, the grand
+    total and Expenditures directly under the Blok (Blok C's `C.13`) are always shown.
+  - **The Kode column stays in place** while the rest of the table scrolls sideways.
+  - **The evidence column** links to the cell's Drive file, opening in a new tab, labelled with the
+    cell's text; text with no link is plain.
   - **Status** is a badge with Finance's text: `⚠…` in the destructive colour, `Belum ada…` muted, `OK`
     and anything else neutral.
 
-  The tabs label two columns differently (`Sifat` or `Link Bukti`, `Nama file bukti` or
-  `Link / nama file bukti`); both spellings read, and any other fails the tab. So does a row that is
-  neither a Budget Line (a Pagu RAB, Realisasi, Sisa or Status) nor an Expenditure (a Nilai
-  transaksi), nor one of the two rows below that carry a line's figures without being one.
-
-  Three rules of what belongs to what hold on every Blok tab
+- **What belongs to what**, on every Blok tab
   ([#607](https://github.com/sugt-itb/sugt-itb-26/issues/607)):
-  - **A transport subtotal** — a row with only a Realisasi, its Uraian blank or starting `·`
-    (`· Kereta api (KAI)`) — is not a Budget Line. It belongs to the line above it and is shown inside
-    it; with no line above it in its Kelompok, its tab fails.
-  - **A grand total** — no Kode, an Uraian starting `TOTAL`, and a line's figures — stands directly
+  - **A Budget Line** is a row with a Pagu RAB, Realisasi, Sisa or Status, and **an Expenditure** one
+    with a Nilai transaksi and none of those. Two other rows carry a line's figures without being one:
+  - **A transport subtotal** — a row with only a Realisasi, its Uraian blank or starting `·`. It belongs
+    to the line above it; with no line above it in its Kelompok, its tab fails.
+  - **A grand total** — no Kode, an Uraian starting `TOTAL`, and a line's figures. It stands directly
     under the Blok, never in the last Kelompok, and nothing after it belongs to it.
   - **A cell merged over several rows** shows its text, and its link, on every row it covers, so one
     evidence file for several Expenditures is on each of them. This holds for Kode, Uraian, Tanggal,
-    Sifat, Bukti and Keterangan only: a merged figure or Status stays on its first row, since repeating
-    it would read as money counted twice. A repeated value never changes what a row is or belongs to.
+    Sifat, evidence and Keterangan only: a merged figure or Status stays on its first row, since
+    repeating it would read as money counted twice. A repeated value never changes what a row is or
+    belongs to.
 
-- **Blok B and D** ([#602](https://github.com/sugt-itb/sugt-itb-26/issues/602)) add a **Kelompok**
-  level on top of that — the workbook's word for a Sub-Cluster, shown as written and linking nowhere:
-  - **Blok B** shows the summary, then its **Klaster table** under the sheet's own title
+  A row that is none of these fails its tab.
+
+- **Blok B and D** add a **Kelompok** level — the workbook's word for a Sub-Cluster, shown as written
+  and linking nowhere. A Kelompok row (`K1-G03`) shows the first line of its Uraian, the Kelompok's
+  name, while closed, and all of it, with its Schools, while open.
+  - **Blok B** has its **Klaster table** above the detail table, under the sheet's own title
     (`A. REKAP PER KLASTER`): **Klaster**, **Wilayah**, **Kelompok**, **Sekolah**, **Pagu RAB**,
     **Realisasi**, **Sisa**, **Serapan** and **Kelompok ⚠**, a row per Klaster and `TOTAL`, as
-    written. Then its **Kelompok rows** (`K1-G03`), closed, each showing the first line of its
-    Uraian — the Kelompok's name — and its figures and Status. **Opening a Kelompok** shows its
-    Uraian in full, with its Schools, and its Budget Lines (`1.1` …, and shared-account `AB.1` …).
-    **Opening a line** shows its **Luring sub-rows** (`Luring 1 — Oktober 2026`, with their own
-    figures and Status), transport subtotals and Expenditures, in sheet order, so the Expenditures of
-    Luring 1 come before Luring 2. An Expenditure inside a Kelompok belongs to the line above it
-    whatever its Kode — one extending the line's, repeating it, or carrying a sibling's number all
-    stay with that line. The tab's **grand total** (`TOTAL KESELURUHAN`) is a row of its own
-    in its sheet position, always shown.
-  - **Blok D** is the same without the Klaster table. Its lines may be coded (`D.G1.2`) or uncoded,
-    and some carry only a Status and a Keterangan. A **line coded for the Blok itself** —
-    `D.<name>` where the name is not a Kelompok's `G<n>`, like `D.Expo` after the last Kelompok —
-    ends the Kelompok above it and stands directly under the Blok, in its sheet position, with its
-    own Expenditures.
-  - Blok B runs to thousands of rows, so a Kelompok's rows are drawn only while it is open; they
-    are already in the page, so opening one loads nothing.
+    written. Its Kelompoks hold Budget Lines (`1.1` …, and shared-account `AB.1` …), and those hold
+    **Luring sub-rows** (`Luring 1 — Oktober 2026`, with their own figures and Status), transport
+    subtotals and Expenditures, in sheet order, so the Expenditures of Luring 1 come before Luring 2.
+    An Expenditure inside a Kelompok belongs to the line above it whatever its Kode — one extending
+    the line's, repeating it, or carrying a sibling's number all stay with that line.
+  - **Blok D** has no Klaster table. Its lines may be coded (`D.G1.2`) or uncoded, and some carry only a
+    Status and a Keterangan. A **line coded for the Blok itself** — `D.<name>` where the name is not a
+    Kelompok's `G<n>`, like `D.Expo` after the last Kelompok — ends the Kelompok above it and stands
+    directly under the Blok, in its sheet position, with its own Expenditures.
+  - Blok B runs to about two thousand rows, so a group's rows are drawn only while it is open.
 
   A missing Klaster header fails Blok B alone, as does anything but a section title between the
   Klaster table and the detail header. So does, in either tab, a Luring row or an Expenditure with no
-  Budget Line above it in its Kelompok, or a row that is none of the kinds above. A Kelompok with no
-  Budget Lines still opens, to its full Uraian.
+  Budget Line above it in its Kelompok.
 
 - **Shown as written, never checked.** The workbook does not reconcile with itself, and the page
   does not try: no total is recomputed or compared, and labels and Finance's own text appear exactly
@@ -1381,6 +1385,8 @@ workbook, are read-only, are not a trip's Uang Perjalanan Terpakai, and when the
 - **Serapan** is a percentage with one decimal, the Indonesian way: `80,4%`.
 - **A date cell** is `18 Nov 2026`; a date written as text is shown as written.
 - **A cell with a hyperlink** opens it in a new tab.
+- **On every tab** headers are centred, text is left, figures are right and dates are centred. A Kode
+  is always left, even one the sheet holds as a number.
 - On a phone each table scrolls sideways in its own box, not the page.
 
 **With no source set**, the page says `Sumber data keuangan belum diatur.` and shows no tabs. An

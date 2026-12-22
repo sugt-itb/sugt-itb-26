@@ -21,11 +21,15 @@ import { Fragment } from "react";
  * - **Money:** `formatRupiah`, rounded to the rupiah. A negative **Sisa** is marked.
  * - **Percentage:** the sheet's fraction, with one decimal, in the app's locale — `80,4%`.
  * - **Date:** a date cell is `18 Nov 2026`. A date written as text is text.
- * - **Text:** exactly as written, line breaks kept. A cell with a hyperlink opens it in a new tab.
+ * - **Number:** a count, as written.
+ * - **Text:** exactly as written, its line breaks and the spaces Finance indents with kept. A cell with
+ *   a hyperlink opens it in a new tab.
  * - **Status:** a badge with Finance's text as written, toned by its prefix — `⚠…` destructive,
  *   `Belum ada…` muted, `OK` and anything else neutral.
+ *
+ * Headers are centred, text and Status are left, every figure is right, and a date column is centred.
  */
-export type ColumnKind = "text" | "money" | "sisa" | "percent" | "status";
+export type ColumnKind = "text" | "date" | "number" | "money" | "sisa" | "percent" | "status";
 
 /** A Status badge's tone, from the text's prefix. */
 type StatusTone = "warning" | "muted" | "neutral";
@@ -135,17 +139,32 @@ export function CellContent({
   );
 }
 
-/** Whether a column holds figures — money and percentages — which are right-aligned, in its header too. */
-export const isFigure = (kind: ColumnKind) => kind !== "text" && kind !== "status";
+const TEXT = "whitespace-pre-wrap";
+const FIGURE = "text-right whitespace-nowrap tabular-nums";
 
-/** A table cell: right-aligned figures for money and percentages, wrapped text for the rest. */
-export function SheetTableCell({ cell, kind }: { cell: SheetCell | null; kind: ColumnKind }) {
+/** How a column's cells are aligned and wrapped. */
+const CELL_CLASS: Record<ColumnKind, string> = {
+  text: cn("text-left", TEXT),
+  status: cn("text-left", TEXT),
+  date: cn("text-center", TEXT),
+  number: FIGURE,
+  money: FIGURE,
+  sisa: FIGURE,
+  percent: FIGURE,
+};
+
+/** A table cell, aligned and wrapped for its column's kind. */
+export function SheetTableCell({
+  cell,
+  kind,
+  className,
+}: {
+  cell: SheetCell | null;
+  kind: ColumnKind;
+  className?: string;
+}) {
   return (
-    <TableCell
-      className={
-        isFigure(kind) ? "text-right whitespace-nowrap tabular-nums" : "whitespace-pre-line"
-      }
-    >
+    <TableCell className={cn(CELL_CLASS[kind], className)}>
       <CellContent
         cell={cell}
         kind={kind}
@@ -166,7 +185,7 @@ export function SheetLine({ cells }: { cells: SheetCell[] }) {
 }
 
 /**
- * A table of sheet rows as written, in sheet order: a header per column, figures right-aligned. What
+ * A table of sheet rows as written, in sheet order: a header per column. What
  * Rekap's two tables and Blok B's Klaster table are.
  */
 export function SheetTable<C extends string>({
@@ -185,7 +204,7 @@ export function SheetTable<C extends string>({
           {columns.map((column) => (
             <TableHead
               key={column}
-              className={isFigure(kinds[column]) ? "text-right" : undefined}
+              className="text-center"
             >
               {column}
             </TableHead>
