@@ -1,5 +1,6 @@
 import type { BlokEntry, BlokRow, BlokTab, BudgetLine } from "-/lib/keuangan/blok";
 import { KEUANGAN_SHEET_ERROR, type SheetCell } from "-/lib/keuangan/sheet";
+import type { BlokSlug } from "-/lib/keuangan/tabs";
 import { type LpjWorkbook, readLpjWorkbook } from "-/lib/keuangan/workbook";
 import { describe, expect, it } from "vitest";
 
@@ -82,6 +83,56 @@ describe("the Blok tabs", () => {
     }
   });
 
+  it("gives each tab's headings as its header row spells and orders them", async () => {
+    const read = await workbook();
+    const headings = (slug: BlokSlug) => {
+      const tab = read[slug];
+      if (!tab.ok) throw new Error(`${slug} failed: ${tab.detail}`);
+      return tab.tab.headings.map(({ text }) => text);
+    };
+
+    const rest = ["Nilai transaksi", "Pagu RAB", "Realisasi", "Sisa", "Status"];
+    for (const slug of ["blok-a", "blok-e"] as const) {
+      expect(headings(slug)).toEqual([
+        "Kode",
+        "Uraian",
+        "Tanggal",
+        "Sifat",
+        ...rest,
+        "Nama file bukti",
+        "Keterangan",
+      ]);
+    }
+    for (const slug of ["blok-b", "blok-c", "blok-d", "blok-f"] as const) {
+      expect(headings(slug)).toEqual([
+        "Kode",
+        "Uraian",
+        "Tanggal",
+        "Link Bukti",
+        ...rest,
+        "Link / nama file bukti",
+        "Keterangan",
+      ]);
+    }
+  });
+
+  it("keeps the headings in the sheet's order when a workbook moves a column", async () => {
+    // Keterangan first, and an unlabelled column between Kode and Uraian.
+    const rows = blokRows("C", "link").map(
+      (row) => row && [row[10] ?? null, row[0] ?? null, null, ...row.slice(1, 10)],
+    );
+
+    const tab = await blokC(rows);
+
+    expect(tab.headings.map(({ column }) => column).slice(0, 4)).toEqual([
+      "Keterangan",
+      "Kode",
+      "Uraian",
+      "Tanggal",
+    ]);
+    expect(lineAt(tab, 0).row.cells.Keterangan).toEqual(text("Ket satu"));
+  });
+
   it("fails only its own tab on a header spelled any other way", async () => {
     const rows = blokRows("C", "link");
     rows[3] = blokHeader("link").map((cell) => (cell === "Link Bukti" ? "Jenis" : cell));
@@ -124,7 +175,7 @@ describe("the Blok tabs", () => {
     expect(read["blok-a"].ok).toBe(true);
   });
 
-  it("takes the Blok header row's figures and Status as the summary, odd text as written", async () => {
+  it("reads the Blok header row's figures and Status, odd text as written", async () => {
     const tab = await blokC();
 
     expect(tab.header.sheetRow).toBe(5);

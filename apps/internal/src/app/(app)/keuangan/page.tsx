@@ -98,7 +98,15 @@ function TabContent({ tab, workbook }: { tab: LpjTab; workbook: LpjWorkbook }) {
     return rekap.ok ? <RekapView tab={rekap.tab} /> : <Failure error={rekap.error} />;
   }
   const blok = workbook[tab.slug];
-  return blok.ok ? <BlokView tab={blok.tab} /> : <Failure error={blok.error} />;
+  // Keyed by tab: without it, moving between Blok tabs would keep the last one's open rows.
+  return blok.ok ? (
+    <BlokView
+      key={tab.slug}
+      tab={blok.tab}
+    />
+  ) : (
+    <Failure error={blok.error} />
+  );
 }
 
 /** The generic failure sentence, for the page or for one tab. */

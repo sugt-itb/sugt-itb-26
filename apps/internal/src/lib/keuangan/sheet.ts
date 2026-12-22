@@ -112,6 +112,18 @@ export function headerColumns<C extends string>(
   return columns;
 }
 
+/** A column as the sheet heads it: which column it is, and its header cell's text. */
+export type SheetHeading<C extends string> = { column: C; text: string };
+
+/** The headings of a header row {@link headerColumns} has read, in the sheet's own order. */
+export const headingsOf = <C extends string>(
+  row: (SheetCell | null)[],
+  columns: Record<C, number>,
+): SheetHeading<C>[] =>
+  (Object.keys(columns) as C[])
+    .sort((a, b) => columns[a] - columns[b])
+    .map((column) => ({ column, text: headerTextOf(row[columns[column]]) }));
+
 /** One sheet row's cell under each column; `null` when every one of them is empty. */
 export function cellsUnder<C extends string>(
   row: (SheetCell | null)[] | undefined,
