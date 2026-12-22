@@ -8,6 +8,7 @@ import {
   type SheetRow,
   type TableHeader,
   tableHeader,
+  textOf,
 } from "./sheet";
 
 /**
@@ -22,14 +23,25 @@ import {
  *
  * - **the Blok header row** — the first, whose `Kode` starts `Blok `. Its figures and Status are the
  *   tab's summary, shown as written even where they are odd;
- * - **a Budget Line** — a row with any of Pagu RAB, Realisasi, Sisa or Status. It may also carry a
- *   Nilai transaksi of its own;
+ * - **a Moda row** (#607) — Finance's subtotal of a Budget Line's spending by transport mode ("moda" is
+ *   the workbook's word): a Realisasi with no `Kode`, Nilai transaksi, Pagu RAB, Sisa or Status, and an
+ *   Uraian that is blank or starts `·`. It belongs to the Budget Line above it, never starting or ending
+ *   one, and fails the tab where there is none;
+ * - **a total row** (#607) — no `Kode`, an Uraian starting `TOTAL`, and any of a Budget Line's figures:
+ *   Blok B's `TOTAL KESELURUHAN`. It stands directly under the Blok, ends the Kelompok and the Budget
+ *   Line above it, and holds nothing;
+ * - **a Budget Line** — any other row with any of Pagu RAB, Realisasi, Sisa or Status. It may also carry
+ *   a Nilai transaksi of its own;
  * - **an Expenditure** — a row with a Nilai transaksi and none of those. It belongs to the Budget Line
  *   above it when its `Kode` is blank, equal to the line's, or extends it (`A.1.1` → `A.1.1.2`).
  *   Otherwise it sits **directly under the Blok**, in its place in sheet order, and so do the blank-
  *   `Kode` Expenditures straight after it. One whose `Kode` is the line's or extends it still belongs
  *   to that line, even after such a run;
  * - **a blank row**, skipped.
+ *
+ * **A vertically merged text cell** ({@link REPEATED_COLUMNS}) then shows its value, and its hyperlink,
+ * on every row it covers (#607). Rows are classified and attached on the cells as the sheet has them,
+ * before that, so a repeated value never changes what a row is or what it belongs to.
  *
  * Nothing is summed or compared: a Blok header that disagrees with its lines is shown as it is.
  */
@@ -58,11 +70,27 @@ export type BlokColumn = keyof typeof BLOK_COLUMNS;
 /** The figures that make a row a Budget Line. */
 const LINE_FIGURES: readonly BlokColumn[] = ["Pagu RAB", "Realisasi", "Sisa", "Status"];
 
+/**
+ * The columns whose vertical merges are repeated on each row they cover: the text ones. A merged figure
+ * or Status stays on its first row, since repeating it would read as money counted again.
+ */
+const REPEATED_COLUMNS: readonly BlokColumn[] = [
+  "Kode",
+  "Uraian",
+  "Tanggal",
+  "Sifat",
+  "Bukti",
+  "Keterangan",
+];
+
 /** One row of a Blok tab's detail table. */
 export type BlokRow = SheetRow<BlokColumn>;
 
-/** A Budget Line: its Luring sub-rows (Blok B), then its Expenditures, each in sheet order. */
-export type BudgetLine = { row: BlokRow; luring: BlokRow[]; expenditures: BlokRow[] };
+/** A row a Budget Line holds: a Luring sub-row (Blok B), a Moda row, or an Expenditure. */
+export type HeldRow = { kind: "luring" | "moda" | "expenditure"; row: BlokRow };
+
+/** A Budget Line: its own row, then the rows it holds, in sheet order. */
+export type BudgetLine = { row: BlokRow; rows: HeldRow[] };
 
 /**
  * A Kelompok row of Blok B or D, and the Budget Lines beneath it. The workbook's Kelompok is a
@@ -72,13 +100,14 @@ export type BudgetLine = { row: BlokRow; luring: BlokRow[]; expenditures: BlokRo
 export type Kelompok = { row: BlokRow; lines: BudgetLine[] };
 
 /**
- * What follows the Blok header, in sheet order: a Kelompok (Blok B and D), a Budget Line, or an
- * Expenditure directly under the Blok.
+ * What follows the Blok header, in sheet order: a Kelompok (Blok B and D), a Budget Line, an
+ * Expenditure directly under the Blok, or a total row.
  */
 export type BlokEntry =
   | { kind: "kelompok"; kelompok: Kelompok }
   | { kind: "line"; line: BudgetLine }
-  | { kind: "expenditure"; row: BlokRow };
+  | { kind: "expenditure"; row: BlokRow }
+  | { kind: "total"; row: BlokRow };
 
 /** Blok B's `A. REKAP PER KLASTER` table: its title line, when it has one, and its rows. */
 export type KlasterTable = { title: SheetCell[] | null; rows: KlasterRow[] };
@@ -133,6 +162,31 @@ function kodeOf(cell: SheetCell | null): string {
 /** Whether an Expenditure's `Kode` places it under the Budget Line with `lineKode`. */
 const belongsTo = (kode: string, lineKode: string) =>
   kode === "" || (lineKode !== "" && (kode === lineKode || kode.startsWith(`${lineKode}.`)));
+
+/** Whether a row with no `Kode` is a Moda row: a Realisasi alone, its Uraian blank or starting `·`. */
+const isModa = (cells: BlokRow["cells"]) =>
+  cells.Realisasi !== null &&
+  cells.Nilai === null &&
+  LINE_FIGURES.every((column) => column === "Realisasi" || cells[column] === null) &&
+  (cells.Uraian === null || textOf(cells.Uraian).startsWith("·"));
+
+/**
+ * What the vertical merges under the header at `headerRow` repeat, by sheet row: each merged cell of
+ * {@link REPEATED_COLUMNS}, for every row it covers below its first.
+ */
+function repeatedCells(grid: SheetGrid, headerRow: number, columns: Record<BlokColumn, number>) {
+  const repeated = new Map<number, Partial<BlokRow["cells"]>>();
+  for (const merge of grid.merges) {
+    const [first, ...covered] = merge.rows as [number, ...number[]];
+    const column = REPEATED_COLUMNS.find((name) => columns[name] === merge.column);
+    const cell = grid.rows[first - 1]?.[merge.column] ?? null;
+    if (column === undefined || cell === null || first <= headerRow) continue;
+    for (const sheetRow of covered) {
+      repeated.set(sheetRow, { ...repeated.get(sheetRow), [column]: cell });
+    }
+  }
+  return repeated;
+}
 
 /** A row's non-empty cells, in column order. */
 const lineOf = (row: (SheetCell | null)[] | undefined) =>
@@ -223,14 +277,14 @@ export function readBlokB(grid: SheetGrid): Read {
  * the generic ones:
  *
  * - **a Kelompok row** — `Kode` `K<n>-G<nn>`. The rows after it are its own until the next Kelompok,
- *   or until a Budget Line coded for the Blok itself;
+ *   a total row, or a Budget Line coded for the Blok itself;
  * - **a Luring sub-row** — no `Kode`, an Uraian starting `Luring `. It belongs to the Budget Line
  *   above it, and fails the tab where there is none;
  * - inside a Kelompok, **an Expenditure** belongs to the Budget Line above it, whatever its `Kode`:
  *   it may extend the line's, repeat it, or carry a sibling's number. One with no line above it in
  *   its Kelompok fails the tab.
  *
- * **A Kelompok ends at a Budget Line coded for the Blok itself**: `<letter>.<name>` for the tab's own
+ * **A Kelompok ends at a total row**, or **at a Budget Line coded for the Blok itself**: `<letter>.<name>` for the tab's own
  * letter, `<name>` not a Kelompok's `G<n>` — Blok D's `D.Expo`, after its last Kelompok. Such a
  * line sits directly under the Blok, and the rows after it follow the generic rules until the next
  * Kelompok. Every other Budget Line inside a Kelompok — `1.2`, `AB.1`, `D.G1.2`, or one with no
@@ -242,6 +296,7 @@ function readDetail(
 ): Read & { headerIndex: number } {
   const headerIndex = onlyHeader(grid, HEADER, "kepala tabel");
   const columns = headerColumns(grid.rows[headerIndex]!, headerIndex + 1, HEADER);
+  const repeated = repeatedCells(grid, headerIndex + 1, columns);
 
   /** A Budget Line coded for the Blok itself, which ends a Kelompok. */
   const ownLine = kelompokBlok && new RegExp(`^${kelompokBlok}\\.(?!G\\d+(\\.|$))`);
@@ -251,6 +306,8 @@ function readDetail(
   let kelompok: Kelompok | null = null;
   /** The latest Budget Line: an Expenditure whose `Kode` is its own or extends it belongs to it. */
   let line: BudgetLine | null = null;
+  /** That line's `Kode` as its own row has it, not as a merge repeats it. */
+  let lineKode = "";
   /** Whether the latest Expenditure fell directly under the Blok, taking blank-`Kode` ones after it. */
   let loose = false;
   let rowCount = 0;
@@ -258,10 +315,11 @@ function readDetail(
   for (let index = headerIndex + 1; index < grid.rows.length; index++) {
     const cells = cellsUnder(grid.rows[index], columns);
     if (cells === null) continue;
-    const row: BlokRow = { sheetRow: index + 1, cells };
+    // `cells` are the sheet's own, which classify the row; `row` has the merged values repeated on it.
+    const row: BlokRow = { sheetRow: index + 1, cells: { ...cells, ...repeated.get(index + 1) } };
     rowCount++;
 
-    const kode = kodeOf(row.cells.Kode);
+    const kode = kodeOf(cells.Kode);
     if (header === null) {
       if (!kode.startsWith("Blok ")) {
         fail(
@@ -272,8 +330,8 @@ function readDetail(
       continue;
     }
 
-    const uraian = row.cells.Uraian?.kind === "text" ? row.cells.Uraian.text.trim() : "";
-    const isLine = LINE_FIGURES.some((column) => row.cells[column] !== null);
+    const uraian = textOf(cells.Uraian);
+    const hasFigures = LINE_FIGURES.some((column) => cells[column] !== null);
 
     if (ownLine && KELOMPOK_KODE.test(kode)) {
       kelompok = { row, lines: [] };
@@ -284,9 +342,20 @@ function readDetail(
       if (line === null) {
         fail(`Baris ${row.sheetRow}: baris Luring tanpa Budget Line di atasnya.`);
       }
-      line!.luring.push(row);
-    } else if (isLine) {
-      line = { row, luring: [], expenditures: [] };
+      line!.rows.push({ kind: "luring", row });
+    } else if (kode === "" && isModa(cells)) {
+      if (line === null) {
+        fail(`Baris ${row.sheetRow}: baris subtotal transport tanpa Budget Line di atasnya.`);
+      }
+      line!.rows.push({ kind: "moda", row });
+    } else if (kode === "" && uraian.startsWith("TOTAL") && hasFigures) {
+      kelompok = null;
+      line = null;
+      loose = false;
+      entries.push({ kind: "total", row });
+    } else if (hasFigures) {
+      line = { row, rows: [] };
+      lineKode = kode;
       loose = false;
       if (kelompok !== null && !ownLine!.test(kode)) {
         kelompok.lines.push(line);
@@ -294,18 +363,14 @@ function readDetail(
         kelompok = null;
         entries.push({ kind: "line", line });
       }
-    } else if (row.cells.Nilai !== null && kelompok !== null) {
+    } else if (cells.Nilai !== null && kelompok !== null) {
       if (line === null) {
         fail(`Baris ${row.sheetRow}: pengeluaran di bawah Kelompok tanpa Budget Line di atasnya.`);
       }
-      line!.expenditures.push(row);
-    } else if (row.cells.Nilai !== null) {
-      if (
-        line !== null &&
-        !(loose && kode === "") &&
-        belongsTo(kode, kodeOf(line.row.cells.Kode))
-      ) {
-        line.expenditures.push(row);
+      line!.rows.push({ kind: "expenditure", row });
+    } else if (cells.Nilai !== null) {
+      if (line !== null && !(loose && kode === "") && belongsTo(kode, lineKode)) {
+        line.rows.push({ kind: "expenditure", row });
         loose = false;
       } else {
         loose = true;

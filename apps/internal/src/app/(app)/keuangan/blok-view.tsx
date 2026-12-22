@@ -6,6 +6,7 @@ import {
   type BlokRow,
   type BlokTab,
   type BudgetLine,
+  type HeldRow,
   type Kelompok,
   KLASTER_COLUMNS,
   type KlasterColumn,
@@ -84,19 +85,26 @@ const KLASTER_KIND: Record<KlasterColumn, ColumnKind> = {
   "Kelompok ⚠": "text",
 };
 
-/** What the detail table shows at its top level: an entry, or a run of loose Expenditures. */
-type TopItem = Exclude<BlokEntry, { kind: "expenditure" }> | { kind: "loose"; rows: BlokRow[] };
+/** Expenditures that follow one another, shown as one nested table. */
+type Run = { kind: "run"; rows: BlokRow[] };
 
-/** The entries, with each run of Expenditures directly under the Blok gathered into one item. */
-function topItems(entries: BlokEntry[]): TopItem[] {
-  const items: TopItem[] = [];
-  for (const entry of entries) {
-    const last = items.at(-1);
-    if (entry.kind !== "expenditure") items.push(entry);
-    else if (last?.kind === "loose") last.rows.push(entry.row);
-    else items.push({ kind: "loose", rows: [entry.row] });
+/** `items` in order, with each run of Expenditures — a line's, or the Blok's own — as one item. */
+function withRuns<T extends BlokEntry | HeldRow>(items: T[]): (T | Run)[] {
+  const gathered: (T | Run)[] = [];
+  let run: Run | null = null;
+  for (const item of items) {
+    if (item.kind !== "expenditure") {
+      run = null;
+      gathered.push(item);
+      continue;
+    }
+    if (run === null) {
+      run = { kind: "run", rows: [] };
+      gathered.push(run);
+    }
+    run.rows.push(item.row);
   }
-  return items;
+  return gathered;
 }
 
 /** Which lines are open after one is pressed: it opens if closed and closes if open. */
@@ -108,12 +116,13 @@ export function toggled(open: ReadonlySet<number>, sheetRow: number): ReadonlySe
 
 /**
  * **A Blok tab** (#601, #602): the Blok header row's summary, Blok B's Klaster table, then the tab's
- * entries in sheet order, each collapsed. Opening a Budget Line expands it in place to its Luring
- * sub-rows and Expenditures — already in the page, rendered `hidden`, so opening is state, not a fetch.
+ * entries in sheet order, each collapsed. Opening a Budget Line expands it in place to the rows it
+ * holds, in sheet order — its Luring sub-rows, transport subtotals and Expenditures, already in the
+ * page, rendered `hidden`, so opening is state, not a fetch.
  * Opening a Kelompok shows its Budget Lines and its Uraian in full (closed, only its first line); its
  * rows are rendered only while it is open, since Blok B runs to thousands of rows, but they are
  * already in the page's data. Expenditures directly under the Blok stand in their sheet position as
- * their own rows, with their Kode. Everything is shown as written.
+ * their own rows, with their Kode, and so does a grand total. Everything is shown as written.
  */
 export function BlokView({ tab }: { tab: BlokTab }) {
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
@@ -183,8 +192,8 @@ export function BlokTable({ tab, ...openness }: { tab: BlokTab } & Openness) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {topItems(tab.entries).map((item) => {
-            if (item.kind === "loose") {
+          {withRuns(tab.entries).map((item) => {
+            if (item.kind === "run") {
               return (
                 <TableRow
                   key={`loose-${item.rows[0]!.sheetRow}`}
@@ -213,12 +222,23 @@ export function BlokTable({ tab, ...openness }: { tab: BlokTab } & Openness) {
                 />
               );
             }
+            if (item.kind === "kelompok") {
+              return (
+                <KelompokRows
+                  key={item.kelompok.row.sheetRow}
+                  kelompok={item.kelompok}
+                  {...openness}
+                />
+              );
+            }
             return (
-              <KelompokRows
-                key={item.kelompok.row.sheetRow}
-                kelompok={item.kelompok}
-                {...openness}
-              />
+              <TableRow
+                key={item.row.sheetRow}
+                data-total=""
+                className="bg-muted/40 font-medium"
+              >
+                <LineCells row={item.row} />
+              </TableRow>
             );
           })}
         </TableBody>
@@ -304,30 +324,56 @@ function KelompokRows({ kelompok, ...openness }: Openness & { kelompok: Kelompok
   );
 }
 
-/** A Budget Line's row, then its Luring sub-rows and its Expenditures, `hidden` until it is opened. */
+/** A row's cells under the line table's columns. */
+function LineCells({ row }: { row: BlokRow }) {
+  return LINE_COLUMNS.map((column) => (
+    <SheetTableCell
+      key={column}
+      cell={row.cells[column]}
+      kind={KIND[column]}
+    />
+  ));
+}
+
+/** How a Budget Line's toggle names each kind of row it opens to. */
+const HELD_NAME: Record<HeldRow["kind"], string> = {
+  luring: "Luring",
+  moda: "subtotal transport",
+  expenditure: "pengeluaran",
+};
+
+/** What a Budget Line holds, for its toggle: `2 Luring, 5 pengeluaran`. */
+function holding(rows: HeldRow[]): string {
+  return (Object.keys(HELD_NAME) as HeldRow["kind"][])
+    .map((kind) => [rows.filter((held) => held.kind === kind).length, HELD_NAME[kind]] as const)
+    .filter(([count]) => count > 0)
+    .map(([count, name]) => `${count} ${name}`)
+    .join(", ");
+}
+
+/**
+ * A Budget Line's row, then what it holds in sheet order, `hidden` until it is opened: a Luring or
+ * transport-subtotal row as a row of its own, a run of Expenditures as one nested table.
+ */
 function LineRows({ line, nested, ...openness }: Openness & { line: BudgetLine; nested: boolean }) {
-  const { row, luring, expenditures } = line;
+  const { row, rows } = line;
   const isOpen = openness.open.has(row.sheetRow);
-  const expendituresId = `baris-${row.sheetRow}-pengeluaran`;
-  const controls = [
-    ...luring.map((sub) => `baris-${sub.sheetRow}`),
-    ...(expenditures.length > 0 ? [expendituresId] : []),
-  ];
-  const holds = [
-    ...(luring.length > 0 ? [`${luring.length} Luring`] : []),
-    ...(expenditures.length > 0 ? [`${expenditures.length} pengeluaran`] : []),
-  ].join(", ");
+  // Each item is one table row, named by its first sheet row.
+  const items = withRuns(rows).map((item) => ({
+    item,
+    id: `baris-${(item.kind === "run" ? item.rows[0]! : item.row).sheetRow}`,
+  }));
   const indent = nested && "[&>td:first-child]:pl-8";
   return (
     <>
       <TableRow className={cn(indent)}>
         {LINE_COLUMNS.map((column) =>
-          column === "Kode" && controls.length > 0 ? (
+          column === "Kode" && items.length > 0 ? (
             <Toggle
               key={column}
               row={row}
-              controls={controls.join(" ")}
-              holds={holds}
+              controls={items.map(({ id }) => id).join(" ")}
+              holds={holding(rows)}
               {...openness}
             />
           ) : (
@@ -339,40 +385,36 @@ function LineRows({ line, nested, ...openness }: Openness & { line: BudgetLine; 
           ),
         )}
       </TableRow>
-      {luring.map((sub) => (
-        <TableRow
-          key={sub.sheetRow}
-          id={`baris-${sub.sheetRow}`}
-          data-luring=""
-          hidden={!isOpen}
-          className="bg-muted/30 hover:bg-muted/30 [&>td:nth-child(2)]:pl-8"
-        >
-          {LINE_COLUMNS.map((column) => (
-            <SheetTableCell
-              key={column}
-              cell={sub.cells[column]}
-              kind={KIND[column]}
-            />
-          ))}
-        </TableRow>
-      ))}
-      {expenditures.length > 0 && (
-        <TableRow
-          id={expendituresId}
-          hidden={!isOpen}
-          className="bg-muted/30 hover:bg-muted/30"
-        >
-          <TableCell
-            colSpan={LINE_COLUMNS.length}
-            className="p-3"
+      {items.map(({ item, id }) =>
+        item.kind === "run" ? (
+          <TableRow
+            key={id}
+            id={id}
+            hidden={!isOpen}
+            className="bg-muted/30 hover:bg-muted/30"
           >
-            <Expenditures rows={expenditures} />
-          </TableCell>
-        </TableRow>
+            <TableCell
+              colSpan={LINE_COLUMNS.length}
+              className="p-3"
+            >
+              <Expenditures rows={item.rows} />
+            </TableCell>
+          </TableRow>
+        ) : (
+          <TableRow
+            key={id}
+            id={id}
+            hidden={!isOpen}
+            className="bg-muted/30 hover:bg-muted/30 [&>td:nth-child(2)]:pl-8"
+          >
+            <LineCells row={item.row} />
+          </TableRow>
+        ),
       )}
     </>
   );
 }
+
 function Head({ column }: { column: BlokColumn }) {
   return (
     <TableHead className={isFigure(KIND[column]) ? "text-right" : undefined}>{column}</TableHead>

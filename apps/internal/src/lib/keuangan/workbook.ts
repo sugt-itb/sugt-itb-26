@@ -3,6 +3,7 @@ import {
   errorCellsIn,
   partText,
   sheetHyperlinks,
+  verticalMergesIn,
   workbookSheets,
   zipParts,
 } from "-/lib/xlsx-parts";
@@ -29,7 +30,7 @@ import { type BlokSlug, LPJ_TABS, lpjTab, type LpjTabSlug } from "./tabs";
  * no credentials, no Google API — but of the whole workbook at once, as `.xlsx`, parsed with
  * `read-excel-file` (ADR-0065's dependency). What that package does not report, this reads from the
  * file's XML itself (`-/lib/xlsx-parts`): a cell's hyperlink (the evidence links to Drive files), an
- * error value such as `#REF!`, and whether a tab is hidden. A formula cell is its cached value.
+ * error value such as `#REF!`, which cells are merged, and whether a tab is hidden. A formula cell is its cached value.
  *
  * **Tabs are read by exact name**, trimmed, from `LPJ_TABS` (`./tabs.ts`). A hidden tab is never
  * read, nor are `Pagu RAB`, `Kode dan Bukti` or anything else the list does not name.
@@ -120,7 +121,10 @@ export async function readLpjWorkbook(bytes: Uint8Array): Promise<LpjWorkbookRes
   if (!opened) return failure("Berkas dari spreadsheet bukan workbook .xlsx yang dapat dibuka.");
   const { parts, sheets } = opened;
 
-  /** The named tab's grid, with hyperlinks and error values laid over `read-excel-file`'s values. */
+  /**
+   * The named tab's grid, with hyperlinks and error values laid over `read-excel-file`'s values, and
+   * its vertical merges beside them.
+   */
   async function gridOf(slug: LpjTabSlug): Promise<SheetGrid> {
     const name = lpjTab(slug).sheet;
     const named = sheets.filter((sheet) => sheet.name.trim() === name);
@@ -148,7 +152,7 @@ export async function readLpjWorkbook(bytes: Uint8Array): Promise<LpjWorkbookRes
       while (cells.length <= column) cells.push(null);
       cells[column] = { kind: "text", text, link: linkTarget(links.get(key)) };
     }
-    return { rows };
+    return { rows, merges: verticalMergesIn(xml) };
   }
 
   /** The tab read by its reader, or its failure; typed per slug by {@link LpjWorkbook}. */

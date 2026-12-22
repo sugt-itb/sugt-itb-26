@@ -41,7 +41,27 @@ async function blokC(rows: (XlsxCell[] | null)[] = blokRows("C", "link")): Promi
   return result.tab;
 }
 
+/** A line's Expenditures, by sheet row. */
+const expenditures = (line: BudgetLine) =>
+  line.rows.flatMap(({ kind, row }) => (kind === "expenditure" ? [row] : []));
+
 const sheetRows = (rows: BlokRow[]) => rows.map((row) => row.sheetRow);
+
+/** A line as its rows: its own, then what it holds, each by kind and sheet row, in order. */
+const lineShape = ({ row, rows }: BudgetLine) => ({
+  line: row.sheetRow,
+  ...(rows.length > 0 && { rows: rows.map((held) => `${held.kind} ${held.row.sheetRow}`) }),
+});
+
+/** A tab's entries as their rows, three levels deep. */
+const shape = (entries: BlokEntry[]) =>
+  entries.map((entry) => {
+    if (entry.kind === "kelompok") {
+      return { kelompok: entry.kelompok.row.sheetRow, lines: entry.kelompok.lines.map(lineShape) };
+    }
+    if (entry.kind === "line") return lineShape(entry.line);
+    return entry.kind === "total" ? { total: entry.row.sheetRow } : { loose: entry.row.sheetRow };
+  });
 
 describe("the Blok tabs", () => {
   it("reads Blok A, C, E and F under either spelling of the Sifat and bukti headers", async () => {
@@ -52,7 +72,9 @@ describe("the Blok tabs", () => {
       if (!tab.ok) throw new Error(`${slug} failed: ${tab.detail}`);
       expect(tab.rowCount).toBe(10);
       const line = tab.tab.entries[0];
-      expect(line?.kind === "line" && line.line.expenditures[0]!.cells.Sifat).toEqual(text("Riil"));
+      expect(line?.kind === "line" && expenditures(line.line)[0]!.cells.Sifat).toEqual(
+        text("Riil"),
+      );
     }
   });
 
@@ -115,23 +137,15 @@ describe("the Blok tabs", () => {
   it("classifies each row: Budget Lines, and Expenditures attached by Kode", async () => {
     const tab = await blokC();
 
-    expect(
-      tab.entries.map((entry) =>
-        entry.kind === "expenditure"
-          ? { loose: entry.row.sheetRow }
-          : entry.kind === "line"
-            ? { line: entry.line.row.sheetRow, expenditures: sheetRows(entry.line.expenditures) }
-            : { kelompok: entry.kelompok.row.sheetRow },
-      ),
-    ).toEqual([
+    expect(shape(tab.entries)).toEqual([
       // A blank Kode (7), a repeated Kode (8) and an extending Kode (9) all belong to C.1.
-      { line: 6, expenditures: [7, 8, 9] },
-      { line: 10, expenditures: [] },
-      { line: 11, expenditures: [] },
+      { line: 6, rows: ["expenditure 7", "expenditure 8", "expenditure 9"] },
+      { line: 10 },
+      { line: 11 },
       // C.13 sits directly under the Blok, and the blank-Kode row after it with it.
       { loose: 13 },
       { loose: 14 },
-      { line: 15, expenditures: [] },
+      { line: 15 },
     ]);
   });
 
@@ -154,7 +168,7 @@ describe("the Blok tabs", () => {
   it("reads a bukti cell's hyperlink, a bukti with none as plain text, and dates as written", async () => {
     const [first] = (await blokC()).entries;
     if (first?.kind !== "line") throw new Error("Expected C.1 first");
-    const [a, b] = first.line.expenditures;
+    const [a, b] = expenditures(first.line);
 
     expect(a!.cells.Bukti).toEqual(
       text("bukti-1a", "https://drive.google.com/file/d/made-up-C-bukti-1a/view"),
@@ -172,7 +186,7 @@ describe("the Blok tabs", () => {
 
     const [first] = (await blokC(rows)).entries;
 
-    expect(first?.kind === "line" && sheetRows(first.line.expenditures)).toEqual([7, 8, 9]);
+    expect(first?.kind === "line" && sheetRows(expenditures(first.line))).toEqual([7, 8, 9]);
   });
 
   it("still attaches an Expenditure naming the last Budget Line's Kode after a run under the Blok", async () => {
@@ -182,7 +196,7 @@ describe("the Blok tabs", () => {
 
     const entries = (await blokC(rows)).entries;
 
-    expect(entries[2]?.kind === "line" && sheetRows(entries[2].line.expenditures)).toEqual([14]);
+    expect(entries[2]?.kind === "line" && sheetRows(expenditures(entries[2].line))).toEqual([14]);
     expect(entries.filter((entry) => entry.kind === "expenditure")).toHaveLength(1);
   });
 
@@ -233,23 +247,6 @@ describe("the Blok tabs", () => {
   });
 });
 
-/** A line as its rows: the line's own, its Luring sub-rows, its Expenditures. */
-const lineShape = ({ row, luring, expenditures }: BudgetLine) => ({
-  line: row.sheetRow,
-  ...(luring.length > 0 && { luring: sheetRows(luring) }),
-  ...(expenditures.length > 0 && { expenditures: sheetRows(expenditures) }),
-});
-
-/** A tab's entries as their rows, three levels deep. */
-const shape = (entries: BlokEntry[]) =>
-  entries.map((entry) =>
-    entry.kind === "kelompok"
-      ? { kelompok: entry.kelompok.row.sheetRow, lines: entry.kelompok.lines.map(lineShape) }
-      : entry.kind === "line"
-        ? lineShape(entry.line)
-        : { loose: entry.row.sheetRow },
-  );
-
 async function tabOf(slug: "blok-b" | "blok-d", blok: Parameters<typeof lpjWorkbook>[1] = {}) {
   const result = (await workbook(blok))[slug];
   if (!result.ok) throw new Error(`${slug} failed: ${result.detail}`);
@@ -283,12 +280,12 @@ describe("Blok B", () => {
         kelompok: 12,
         lines: [
           // A repeated Kode (16) and an extending one (17).
-          { line: 13, luring: [14, 15], expenditures: [16, 17] },
+          { line: 13, rows: ["luring 14", "luring 15", "expenditure 16", "expenditure 17"] },
           // Out of order (19, 20), and a sibling's number (21): all the line's above them.
-          { line: 18, expenditures: [19, 20, 21] },
+          { line: 18, rows: ["expenditure 19", "expenditure 20", "expenditure 21"] },
         ],
       },
-      { kelompok: 22, lines: [{ line: 23, expenditures: [24] }] },
+      { kelompok: 22, lines: [{ line: 23, rows: ["expenditure 24"] }] },
     ]);
   });
 
@@ -374,12 +371,12 @@ describe("Blok D", () => {
     expect(shape(tab.entries)).toEqual([
       {
         kelompok: 3,
-        lines: [{ line: 4, expenditures: [5] }, { line: 6 }, { line: 7 }],
+        lines: [{ line: 4, rows: ["expenditure 5"] }, { line: 6 }, { line: 7 }],
       },
       // A line reusing another Kelompok's code is still its own Kelompok's.
-      { kelompok: 8, lines: [{ line: 9, expenditures: [10] }] },
+      { kelompok: 8, lines: [{ line: 9, rows: ["expenditure 10"] }] },
       // D.Expo is the Blok's own, not the last Kelompok's, and takes its Expenditures.
-      { line: 12, expenditures: [13, 14] },
+      { line: 12, rows: ["expenditure 13", "expenditure 14"] },
     ]);
     expect(rowCount).toBe(12);
   });
@@ -419,5 +416,255 @@ describe("Blok D", () => {
       detail: expect.stringMatching(/^Baris 6: baris ini bukan Budget Line/),
     });
     expect(read["blok-b"].ok && read["blok-a"].ok).toBe(true);
+  });
+});
+
+/** Blok B with its first line (`1.1`, row 13) laid out as Finance interleaves it, and a grand total. */
+function interleavedBlokB(): (XlsxCell[] | null)[] {
+  const rows = blokBRows();
+  rows.splice(
+    12,
+    5,
+    detailRow({ Kode: "1.1", Uraian: "Transport Contoh", "Pagu RAB": 300_000, Status: "OK" }), // 13
+    detailRow({ Uraian: "Luring 1 — Oktober 2026", "Pagu RAB": 150_000, Realisasi: 100_000 }), // 14
+    detailRow({ Uraian: "   · Kereta Contoh", Realisasi: 60_000 }), // 15
+    detailRow({ Realisasi: 40_000 }), // 16, a subtotal Finance left unlabelled
+    detailRow({ Kode: "1.1.1", Uraian: "Tiket Pertama", Nilai: 60_000 }), // 17
+    detailRow({ Uraian: "Tiket Kedua", Nilai: 40_000 }), // 18
+    detailRow({ Uraian: "Luring 2 — November 2026", "Pagu RAB": 150_000, Realisasi: 20_000 }), // 19
+    detailRow({ Kode: "1.1.2", Uraian: "Tiket Ketiga", Nilai: 20_000 }), // 20
+  );
+  // The remaining rows of `blokBRows` are 21–27; the grand total follows as row 28.
+  rows.push(
+    detailRow({ Uraian: "  TOTAL KESELURUHAN", "Pagu RAB": 1_500_000, Realisasi: 1_200_000 }),
+  );
+  return rows;
+}
+
+describe("transport subtotals and the grand total", () => {
+  it("keeps a line's Luring rows, transport subtotals and Expenditures on it, in sheet order", async () => {
+    const { tab, rowCount } = await tabOf("blok-b", { B: blokBSheet(interleavedBlokB()) });
+
+    expect(shape(tab.entries)).toEqual([
+      {
+        kelompok: 12,
+        lines: [
+          {
+            line: 13,
+            rows: [
+              "luring 14",
+              "moda 15",
+              "moda 16",
+              "expenditure 17",
+              "expenditure 18",
+              "luring 19",
+              "expenditure 20",
+            ],
+          },
+          { line: 21, rows: ["expenditure 22", "expenditure 23", "expenditure 24"] },
+        ],
+      },
+      { kelompok: 25, lines: [{ line: 26, rows: ["expenditure 27"] }] },
+      // The grand total is the Blok's, not the last Kelompok's.
+      { total: 28 },
+    ]);
+    // Three Klaster rows and rows 11 to 28, each counted once.
+    expect(rowCount).toBe(21);
+  });
+
+  it("keeps a subtotal's own text and figure as written", async () => {
+    const { tab } = await tabOf("blok-b", { B: blokBSheet(interleavedBlokB()) });
+    const [first] = tab.entries;
+
+    expect(first?.kind === "kelompok" && first.kelompok.lines[0]!.rows[1]!.row.cells).toMatchObject(
+      {
+        Uraian: text("   · Kereta Contoh"),
+        Realisasi: number(60_000),
+      },
+    );
+  });
+
+  // `blokBRows` ends at row 24, so the row above the subtotal is 25 and the subtotal 26.
+  it.each([
+    [
+      "straight under a Kelompok",
+      detailRow({ Kode: "K3-G09", Uraian: "Kelompok Contoh", Status: "OK" }),
+    ],
+    ["straight after the grand total", detailRow({ Uraian: "TOTAL", Realisasi: 1 })],
+  ])("fails alone on a transport subtotal %s", async (_, above) => {
+    const read = await workbook({
+      B: blokBSheet([...blokBRows(), above, detailRow({ Uraian: "· Bus Contoh", Realisasi: 5 })]),
+    });
+
+    expect(read["blok-b"]).toEqual({
+      ok: false,
+      error: KEUANGAN_SHEET_ERROR,
+      detail: "Baris 26: baris subtotal transport tanpa Budget Line di atasnya.",
+    });
+    expect(read["blok-d"].ok && read["blok-a"].ok).toBe(true);
+  });
+
+  it("fails on a Luring row straight after the grand total", async () => {
+    const read = await workbook({
+      B: blokBSheet([
+        ...interleavedBlokB(),
+        detailRow({ Uraian: "Luring 3 — Desember 2026", Status: "OK" }),
+      ]),
+    });
+
+    expect(read["blok-b"]).toMatchObject({
+      ok: false,
+      detail: "Baris 29: baris Luring tanpa Budget Line di atasnya.",
+    });
+  });
+
+  it("puts an Expenditure straight after the grand total directly under the Blok", async () => {
+    const { tab } = await tabOf("blok-b", {
+      B: blokBSheet([...interleavedBlokB(), detailRow({ Uraian: "Susulan", Nilai: 1_000 })]),
+    });
+
+    expect(shape(tab.entries).slice(-2)).toEqual([{ total: 28 }, { loose: 29 }]);
+  });
+
+  it.each<[string, Parameters<typeof detailRow>[0]]>([
+    ["an ordinary Uraian", { Uraian: "Transport Lokal Contoh", Realisasi: 5 }],
+    ["a Kode", { Kode: "D.G1.2", Uraian: "· Bus Contoh", Realisasi: 5 }],
+    ["a Pagu RAB", { Uraian: "· Bus Contoh", "Pagu RAB": 9, Realisasi: 5 }],
+    ["a Sisa", { Uraian: "· Bus Contoh", Realisasi: 5, Sisa: 4 }],
+    ["a Status", { Uraian: "· Bus Contoh", Realisasi: 5, Status: "OK" }],
+    ["a Nilai transaksi", { Uraian: "· Bus Contoh", Nilai: 5, Realisasi: 5 }],
+  ])("reads a row with a Realisasi and %s as a Budget Line", async (_, cells) => {
+    const rows = blokDRows();
+    rows[5] = detailRow(cells);
+
+    const { tab } = await tabOf("blok-d", { D: blokDSheet(rows) });
+
+    expect(shape(tab.entries)[0]).toEqual({
+      kelompok: 3,
+      lines: [{ line: 4, rows: ["expenditure 5"] }, { line: 6 }, { line: 7 }],
+    });
+  });
+});
+
+describe("merged cells", () => {
+  /** Blok C, read from {@link blokRows} with `change` made to its rows and `merges` over them. */
+  async function merged(
+    merges: string[],
+    change: (rows: (XlsxCell[] | null)[]) => void = () => {},
+  ) {
+    const rows = blokRows("C", "link");
+    change(rows);
+    const result = (await workbook({ C: { ...blokSheet("C", "link", rows), merges } }))["blok-c"];
+    if (!result.ok) throw new Error(`Blok C failed: ${result.detail}`);
+    return result;
+  }
+
+  it("repeats a bukti merged over several Expenditures on each of them, link and all", async () => {
+    const { tab } = await merged(["J7:J9"], (rows) => {
+      rows[7]![9] = null;
+    });
+    const [first] = tab.entries;
+    if (first?.kind !== "line") throw new Error("Expected C.1 first");
+
+    const bukti = text("bukti-1a", "https://drive.google.com/file/d/made-up-C-bukti-1a/view");
+    expect(expenditures(first.line).map((row) => row.cells.Bukti)).toEqual([bukti, bukti, bukti]);
+  });
+
+  it("repeats a merged Kode and Uraian on the second row, which keeps its parent", async () => {
+    const { tab } = await merged(["A9:A10", "B9:B10"], (rows) => {
+      // Row 10 becomes the second payment of row 9's Expenditure.
+      rows[9] = detailRow({ Nilai: 2_000 });
+    });
+    const [first] = tab.entries;
+    if (first?.kind !== "line") throw new Error("Expected C.1 first");
+
+    expect(lineShape(first.line).rows).toEqual([
+      "expenditure 7",
+      "expenditure 8",
+      "expenditure 9",
+      "expenditure 10",
+    ]);
+    expect(expenditures(first.line)[3]!.cells).toMatchObject({
+      Kode: text("C.1.2"),
+      Uraian: text("Pengeluaran 1c"),
+      Nilai: number(2_000),
+    });
+  });
+
+  it("repeats a merged Tanggal, Sifat and Keterangan too", async () => {
+    const { tab } = await merged(["C7:C8", "D7:D8", "K7:K8"], (rows) => {
+      rows[6]![10] = "Ket bersama";
+      rows[7]![2] = null;
+      rows[7]![3] = null;
+    });
+    const [first] = tab.entries;
+    if (first?.kind !== "line") throw new Error("Expected C.1 first");
+
+    expect(expenditures(first.line)[1]!.cells).toMatchObject({
+      Tanggal: { kind: "date", day: "2026-10-12", link: null },
+      Sifat: text("Riil"),
+      Keterangan: text("Ket bersama"),
+    });
+  });
+
+  it("leaves a merged figure or Status on its first row", async () => {
+    const { tab } = await merged(["F10:F11", "G10:G11", "H10:H11", "I10:I11"], (rows) => {
+      rows[10] = detailRow({ Kode: "C.2.1", Nilai: 1_000 });
+    });
+    const line = tab.entries[1];
+    if (line?.kind !== "line") throw new Error("Expected C.2 second");
+
+    expect(expenditures(line.line)[0]!.cells).toMatchObject({
+      "Pagu RAB": null,
+      Realisasi: null,
+      Sisa: null,
+      Status: null,
+    });
+  });
+
+  it("leaves a merged Nilai transaksi on its first row", async () => {
+    // C.2 (10) has a Nilai of its own; C.3 (11) has only a Pagu RAB.
+    const third = (await merged(["E10:E11"])).tab.entries[2];
+
+    expect(third?.kind === "line" && third.line.row.cells.Nilai).toBeNull();
+  });
+
+  it("classifies and attaches rows on the sheet's own cells, not on repeated ones", async () => {
+    const { tab, rowCount } = await merged(["A10:A12", "B10:B12"], (rows) => {
+      // Row 11 is a line with no Kode of its own, and row 12 is blank but for the merge.
+      rows[10] = detailRow({ "Pagu RAB": 500_000 });
+      // Row 13 extends C.2, whose Kode row 11 only repeats.
+      rows[12] = detailRow({ Kode: "C.2.1", Uraian: "Langsung", Nilai: 90_000 });
+    });
+
+    expect(shape(tab.entries).slice(1)).toEqual([
+      { line: 10 },
+      { line: 11 },
+      { loose: 13 },
+      { loose: 14 },
+      { line: 15 },
+    ]);
+    const third = tab.entries[2];
+    expect(third?.kind === "line" && third.line.row.cells.Kode).toEqual(text("C.2"));
+    // The same ten rows as with no merge.
+    expect(rowCount).toBe(10);
+  });
+
+  it("leaves a merge across columns alone, whether one row or several", async () => {
+    const { tab } = await merged(["A1:K2", "A7:B8"]);
+    const [first] = tab.entries;
+    if (first?.kind !== "line") throw new Error("Expected C.1 first");
+
+    expect(expenditures(first.line)[1]!.cells).toMatchObject({
+      Kode: text("C.1"),
+      Uraian: text("Pengeluaran 1b"),
+    });
+    expect(tab.header.cells.Uraian).toEqual(text("Blok Lain Contoh"));
+  });
+
+  it("does not repeat a header cell merged down onto the Blok row", async () => {
+    const { tab } = await merged(["C4:C5"]);
+
+    expect(tab.header.cells.Tanggal).toBeNull();
   });
 });

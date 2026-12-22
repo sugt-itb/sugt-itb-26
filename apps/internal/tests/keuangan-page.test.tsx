@@ -390,9 +390,9 @@ describe("a Blok tab", () => {
   it("puts a line's Expenditures in place behind its toggle, closed, with no further read", async () => {
     const html = await renderAs(admin, "blok-c");
 
-    expect(html).toMatch(/aria-expanded="false" aria-controls="baris-6-pengeluaran"/);
-    expect(html).toMatch(/<tr[^>]*id="baris-6-pengeluaran"[^>]*hidden=""/);
-    const expenditures = between(html, 'id="baris-6-pengeluaran"', "Line Dua Contoh");
+    expect(html).toMatch(/aria-expanded="false" aria-controls="baris-7"/);
+    expect(html).toMatch(/<tr[^>]*id="baris-7"[^>]*hidden=""/);
+    const expenditures = between(html, 'id="baris-7"', "Line Dua Contoh");
     for (const text of [
       "Pengeluaran 1a",
       "Pengeluaran 1b",
@@ -405,7 +405,7 @@ describe("a Blok tab", () => {
       expect(expenditures).toContain(text);
     }
     // A line with no Expenditures has no toggle.
-    expect(html).not.toContain('aria-controls="baris-10-pengeluaran"');
+    expect(html).not.toContain('aria-controls="baris-11"');
     expect(fetchLpjWorkbook).toHaveBeenCalledTimes(1);
   });
 
@@ -450,8 +450,11 @@ describe("a Blok tab", () => {
 });
 
 /** A Blok tab of the made-up workbook, read. */
-async function blokTab(slug: "blok-b" | "blok-c" | "blok-d") {
-  const result = await readLpjWorkbook(lpjWorkbook());
+async function blokTab(
+  slug: "blok-b" | "blok-c" | "blok-d",
+  blok?: Parameters<typeof lpjWorkbook>[1],
+) {
+  const result = await readLpjWorkbook(lpjWorkbook(undefined, blok));
   if (!result.ok || !result.workbook[slug].ok) throw new Error(`${slug} should read`);
   return result.workbook[slug].tab;
 }
@@ -522,7 +525,7 @@ describe("Blok B and D", () => {
     expect(kelompok).toContain("Konsumsi Contoh");
     expect(kelompok).not.toContain("Akun Bersama Contoh");
     expect(kelompok).toMatch(/<tr[^>]*id="baris-14"[^>]*hidden=""/);
-    expect(kelompok).toMatch(/aria-controls="baris-14 baris-15 baris-13-pengeluaran"/);
+    expect(kelompok).toMatch(/aria-controls="baris-14 baris-15 baris-16"/);
 
     const line = renderToStaticMarkup(
       <BlokTable
@@ -531,7 +534,7 @@ describe("Blok B and D", () => {
         onToggle={() => {}}
       />,
     );
-    for (const id of ["baris-14", "baris-15", "baris-13-pengeluaran"]) {
+    for (const id of ["baris-14", "baris-15", "baris-16"]) {
       expect(line).toMatch(new RegExp(`<tr[^>]*id="${id}"(?![^>]*hidden)[^>]*>`));
     }
     expect(line.indexOf("Luring 2 — November 2026")).toBeLessThan(
@@ -549,6 +552,39 @@ describe("Blok B and D", () => {
     const open = vi.fn();
     pressEveryToggle(BlokTable({ tab, open: new Set([12]), onToggle: open }));
     expect(open.mock.calls).toEqual([[12], [13], [18], [22]]);
+  });
+
+  it("shows an open line's Luring rows, transport subtotals and Expenditures in sheet order", async () => {
+    const rows = blokBRows();
+    rows.splice(14, 0, detailRow({ Uraian: "   · Kereta Contoh", Realisasi: 60_000 }));
+    // Row 16 is now Luring 2; an Expenditure before it splits the line's Expenditures in two runs.
+    rows.splice(15, 0, detailRow({ Kode: "1.1.1", Uraian: "Tiket Luring Satu", Nilai: 60_000 }));
+    rows.push(detailRow({ Uraian: "TOTAL KESELURUHAN", Realisasi: 1_200_000 }));
+    const tab = await blokTab("blok-b", { B: blokBSheet(rows) });
+    const shown = (open: number[]) =>
+      renderToStaticMarkup(
+        <BlokTable
+          tab={tab}
+          open={new Set(open)}
+          onToggle={() => {}}
+        />,
+      );
+
+    const open = shown([12, 13]);
+    const at = [
+      "Luring 1 — Oktober 2026",
+      "· Kereta Contoh",
+      "Tiket Luring Satu",
+      "Luring 2 — November 2026",
+      "Transport Luring 1 Contoh",
+      "Transport Luring 1 Lanjutan",
+    ].map((text) => open.indexOf(text));
+    expect(at.every((index) => index > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(open).toContain('aria-controls="baris-14 baris-15 baris-16 baris-17 baris-18"');
+
+    // The grand total is the Blok's own row, shown with every Kelompok closed.
+    expect(shown([])).toMatch(/<tr[^>]*data-total=""(?![^>]*hidden)[^>]*>.*TOTAL KESELURUHAN/);
   });
 
   it("lets a Kelompok with no Budget Lines open to its full Uraian", async () => {
@@ -581,7 +617,7 @@ describe("Blok B and D", () => {
     expect(html).toContain("Pameran Contoh");
     expect(html).toContain("Kelompok Contoh Sembilan");
     expect(html).not.toContain("Kunjungan Contoh");
-    expect(html).toMatch(/<tr[^>]*id="baris-12-pengeluaran"[^>]*hidden=""/);
+    expect(html).toMatch(/<tr[^>]*id="baris-13"[^>]*hidden=""/);
   });
 
   it("fails Blok B alone while Blok D renders", async () => {
@@ -612,8 +648,8 @@ describe("opening a Budget Line", () => {
       />,
     );
 
-    expect(html).toMatch(/aria-expanded="true" aria-controls="baris-6-pengeluaran"/);
-    expect(html).toMatch(/<tr[^>]*id="baris-6-pengeluaran"(?![^>]*hidden)[^>]*>/);
+    expect(html).toMatch(/aria-expanded="true" aria-controls="baris-7"/);
+    expect(html).toMatch(/<tr[^>]*id="baris-7"(?![^>]*hidden)[^>]*>/);
   });
 
   it("asks for a line to be opened by its sheet row when its toggle is pressed", async () => {
@@ -621,7 +657,7 @@ describe("opening a Budget Line", () => {
     const table = BlokTable({ tab: await blokC(), open: new Set(), onToggle });
 
     const toggle = [...elements(table)].find(
-      (element) => element.props["aria-controls"] === "baris-6-pengeluaran",
+      (element) => element.props["aria-controls"] === "baris-7",
     );
     (toggle?.props.onClick as () => void)();
 

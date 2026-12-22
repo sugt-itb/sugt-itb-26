@@ -21,6 +21,7 @@ import {
   REKAP_HEADER,
   rekapRows,
   rekapSheet,
+  detailRow,
 } from "./support/lpj";
 import type { XlsxCell } from "./support/xlsx";
 
@@ -228,6 +229,24 @@ describe("saving the Keuangan source", () => {
         setByPersonId: budi.id,
       },
     ]);
+  });
+
+  it("counts each row once, transport subtotals, the grand total and merged rows included", async () => {
+    vi.mocked(requirePerson).mockResolvedValue(
+      await staff("Staff", "ani@itb.ac.id", ["Administrator"]),
+    );
+    const rows = blokBRows();
+    rows.splice(14, 0, detailRow({ Uraian: "   · Kereta Contoh", Realisasi: 100_000 }));
+    rows.push(detailRow({ Uraian: "TOTAL KESELURUHAN", Realisasi: 1_200_000 }), null);
+    // The bukti of row 17 covers row 18 too, and the last merge reaches the blank row after the total.
+    const blokB = { ...blokBSheet(rows), merges: ["J17:J18", "B26:B27"] };
+    stubSheet(lpjWorkbook(undefined, { B: blokB }));
+
+    // The seventeen rows of `blokBRows`, and the two added.
+    await expect(setKeuanganSourceAction(NEW_URL)).resolves.toMatchObject({
+      ok: true,
+      tabs: expect.arrayContaining([{ sheet: "Blok B", rowCount: 19 }]),
+    });
   });
 
   it("stores an address with no gid, since tabs are found by name", async () => {
