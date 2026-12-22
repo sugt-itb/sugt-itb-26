@@ -3,8 +3,8 @@ import { inflateRawSync } from "node:zlib";
 /**
  * **The parts of an `.xlsx` that `read-excel-file` does not report** (#583, #600). It reads a sheet's
  * values, and nothing else: not which cells hold a formula (the Feedback Import's `formulaCells`),
- * nor a cell's hyperlink, an error value such as `#REF!`, or whether a tab is hidden (the LPJ
- * workbook's reader). This module reads those from the file's own XML.
+ * nor a cell's hyperlink, an error value such as `#REF!`, merged cells, or whether a tab is hidden
+ * (the LPJ workbook's reader). This module reads those from the file's own XML.
  *
  * An `.xlsx` is a zip, read here with `node:zlib` rather than by declaring a zip package: the central
  * directory names each part, and a part is stored (method 0) or deflated (method 8). Zip64 is not
@@ -163,8 +163,8 @@ export function errorCellsIn(xml: string): Map<string, string> {
   return errors;
 }
 
-/** The most cells one hyperlink's range may cover; a whole-column link would otherwise be millions. */
-const MAX_LINK_RANGE_CELLS = 10_000;
+/** The most cells one range may cover; a whole-column hyperlink would otherwise be millions. */
+const MAX_RANGE_CELLS = 10_000;
 
 /** Each cell of `A1:B3`, or of `C5` alone. Empty for anything else, or for a range too large. */
 function cellsOfRange(range: string): CellPosition[] {
@@ -173,7 +173,7 @@ function cellsOfRange(range: string): CellPosition[] {
   const to = cellPosition(last ?? "");
   if (!from || !to) return [];
   const area = (Math.abs(from.row - to.row) + 1) * (Math.abs(from.column - to.column) + 1);
-  if (area > MAX_LINK_RANGE_CELLS) return [];
+  if (area > MAX_RANGE_CELLS) return [];
   const cells: CellPosition[] = [];
   for (let row = Math.min(from.row, to.row); row <= Math.max(from.row, to.row); row++) {
     for (
@@ -185,6 +185,26 @@ function cellsOfRange(range: string): CellPosition[] {
     }
   }
   return cells;
+}
+
+/**
+ * Cells of one column merged over several rows: the column, zero-based, and each row it covers as Excel
+ * numbers it, from the top. The value is on the first row only.
+ */
+export type VerticalMerge = { column: number; rows: number[] };
+
+/**
+ * Every vertical merge in the sheet, up to {@link MAX_RANGE_CELLS} rows long. A `<mergeCell>` spanning
+ * columns, over any rows, is not one.
+ */
+export function verticalMergesIn(xml: string): VerticalMerge[] {
+  return [...xml.matchAll(/<(?:\w+:)?mergeCell\b[^>]*>/g)].flatMap(([tag]) => {
+    const cells = cellsOfRange(attributes(tag).get("ref") ?? "");
+    const column = cells[0]?.column;
+    return column !== undefined && cells.length > 1 && cells.every((cell) => cell.column === column)
+      ? [{ column, rows: cells.map((cell) => cell.row) }]
+      : [];
+  });
 }
 
 /**

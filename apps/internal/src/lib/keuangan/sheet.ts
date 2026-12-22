@@ -1,3 +1,5 @@
+import type { VerticalMerge } from "-/lib/xlsx-parts";
+
 /**
  * **One tab of the LPJ workbook, as the readers see it** (#600). The workbook reader turns each tab it
  * reads into a {@link SheetGrid}; each tab's own reader (`./rekap.ts`, and the Blok tabs' after it)
@@ -20,9 +22,10 @@ export type SheetCell = SheetValue & { link: string | null };
 
 /**
  * A tab's cells by row and column: `rows[0]` is the sheet's row 1, `rows[r][0]` its column A. An empty
- * cell is `null`.
+ * cell is `null`. A merged cell's value is on its first cell only, as in the file; `merges` lists the
+ * vertical ones, for the readers that repeat them.
  */
-export type SheetGrid = { rows: (SheetCell | null)[][] };
+export type SheetGrid = { rows: (SheetCell | null)[][]; merges: VerticalMerge[] };
 
 /** One row of a tab's table: its number in the sheet, and its cell under each column. */
 export type SheetRow<C extends string> = { sheetRow: number; cells: Record<C, SheetCell | null> };

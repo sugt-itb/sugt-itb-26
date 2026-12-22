@@ -2,9 +2,9 @@ import { crc32, deflateRawSync } from "node:zlib";
 
 /**
  * **A hand-made `.xlsx` for tests** (#600). `write-excel-file` writes values and styles but no cell
- * hyperlinks, hidden sheets or error cells, and the LPJ workbook reader reads all three, so this
- * writes the few XML parts itself: one sheet part per tab, its relationships when it holds a link, a styles
- * part with the two number formats the reader cares about (a date, a percentage), and the workbook
+ * hyperlinks, hidden sheets, error cells or merges given by range, and the LPJ workbook reader reads
+ * all four, so this writes the few XML parts itself: one sheet part per tab, its relationships when it
+ * holds a link, a styles part with the two number formats the reader cares about (a date, a percentage), and the workbook
  * that names the tabs in order. Made-up data only: the repo is public.
  */
 
@@ -24,6 +24,8 @@ export type XlsxSheet = {
   hidden?: boolean;
   /** Rows from row 1. A `null` row, or a row of `null`s, writes no `<row>` at all. */
   rows: (XlsxCell[] | null)[];
+  /** Merged ranges, `J7:J9`. As in a real file, only a range's first cell should hold a value. */
+  merges?: string[];
 };
 
 const escapeXml = (text: string) =>
@@ -82,6 +84,13 @@ function sheetXml(sheet: XlsxSheet): { xml: string; links: string[] } {
     });
     if (cells.length > 0) rows.push(`<row r="${rowIndex + 1}">${cells.join("")}</row>`);
   });
+  const merges = sheet.merges ?? [];
+  const mergeCells =
+    merges.length === 0
+      ? ""
+      : `<mergeCells count="${merges.length}">${merges
+          .map((ref) => `<mergeCell ref="${ref}"/>`)
+          .join("")}</mergeCells>`;
   const hyperlinks =
     links.length === 0
       ? ""
@@ -90,7 +99,7 @@ function sheetXml(sheet: XlsxSheet): { xml: string; links: string[] } {
           .join("")}</hyperlinks>`;
   return {
     xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData>${rows.join("")}</sheetData>${hyperlinks}</worksheet>`,
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData>${rows.join("")}</sheetData>${mergeCells}${hyperlinks}</worksheet>`,
     links: links.map(({ url }) => url),
   };
 }
