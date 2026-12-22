@@ -14,12 +14,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { addGrant, addPerson, resetDatabase } from "./support/fixtures";
 
 /**
- * **Who reads `/keuangan`, and the one stored row naming the Block B tab it reads** (#549).
+ * **Who reads `/keuangan`, and the one stored row naming the LPJ workbook it reads** (#549, #600).
  *
  * `canViewKeuangan` is the page's predicate: a Staff Person holding Keuangan (an Administrator
  * implies it), or a Pimpinan by Role, since a Pimpinan holds no Grant. The source is one row or none;
  * an Administrator sets and sees all of it on `/pengaturan`, and the page's readers get only the sheet
- * id, the gid and when it was set — never the URL or who set it. Made-up URL and sheet id only: the
+ * id and when it was set — never the URL or who set it. Made-up URL and sheet id only: the
  * repo is public.
  */
 
@@ -64,18 +64,16 @@ describe("canViewKeuangan", () => {
   });
 });
 
-describe("the Block B source", () => {
+describe("the Keuangan source", () => {
   beforeEach(resetDatabase);
 
   const FIRST = {
     url: "https://docs.google.com/spreadsheets/d/made-up-first/edit#gid=7",
     sheetId: "made-up-first",
-    gid: "7",
   };
   const SECOND = {
     url: "https://docs.google.com/spreadsheets/d/made-up-second/edit?gid=9",
     sheetId: "made-up-second",
-    gid: "9",
   };
 
   const refusal = (call: Promise<unknown>) =>
@@ -90,7 +88,7 @@ describe("the Block B source", () => {
     await expect(keuanganSourceForRead(admin)).resolves.toBeNull();
   });
 
-  it("shows an Administrator the URL as pasted, the id, the gid, when and by whom", async () => {
+  it("shows an Administrator the URL as pasted, the id, when and by whom", async () => {
     const admin = await resolved("Staff", "ani@itb.ac.id", ["Administrator"]);
     await setKeuanganSource(admin, FIRST);
 
@@ -117,7 +115,7 @@ describe("the Block B source", () => {
     expect(second!.updatedAt.getTime()).toBeGreaterThan(longAgo.getTime());
   });
 
-  it("gives the page's readers the sheet id, the gid and when — never the URL or the setter", async () => {
+  it("gives the page's readers the sheet id and when — never the URL or the setter", async () => {
     const admin = await resolved("Staff", "ani@itb.ac.id", ["Administrator"]);
     await setKeuanganSource(admin, FIRST);
 
@@ -128,7 +126,6 @@ describe("the Block B source", () => {
     ]) {
       await expect(keuanganSourceForRead(reader)).resolves.toStrictEqual({
         sheetId: "made-up-first",
-        gid: "7",
         updatedAt: expect.any(Date),
       });
     }

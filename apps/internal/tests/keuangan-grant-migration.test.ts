@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import {
+  applyMigrationsThrough,
   applyRemainingMigrations,
   scratchDatabaseThrough,
   withClient,
@@ -87,7 +88,8 @@ describe("the Keuangan Grant and source migration", () => {
         insert into person (id, full_name, email, role)
         values (${ANI}, 'Ani', 'ani@itb.ac.id', 'Staff')`,
     );
-    await applyRemainingMigrations(scratch.url);
+    // Through this migration only: #600's drops the gid these rows carry (keuangan-lpj-migration).
+    await applyMigrationsThrough(scratch.url, "0059_keuangan_grant_and_source");
 
     await insertSource(true, "made-up-one");
 

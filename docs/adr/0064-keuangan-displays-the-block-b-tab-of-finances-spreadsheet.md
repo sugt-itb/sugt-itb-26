@@ -1,5 +1,11 @@
 # `/keuangan` displays the Block B tab of Finance's spreadsheet
 
+> **Note (2026-12-21).** Partly superseded by
+> [ADR-0066](./0066-keuangan-reads-finances-lpj-workbook-as-xlsx.md): `/keuangan` now reads Finance's
+> LPJ workbook as one `.xlsx` export, with tabs found by name, hyperlinks read from the file, no
+> helper columns, no arithmetic checks and a failure per tab. The link-shared copy, the absence of
+> credentials, the read-only view, storing nothing but the pointer, and the typed failure stay.
+
 > **Note (2026-12-17).** The rejection of `.xlsx` parsers below holds for this view. The Feedback
 > Import departs from it, because its input is an `.xlsx`, and adds `read-excel-file` to
 > `@sugt/internal` ([ADR-0065](./0065-paper-participant-feedback-is-imported-by-a-perjadin-editor-or-administrator.md)).
