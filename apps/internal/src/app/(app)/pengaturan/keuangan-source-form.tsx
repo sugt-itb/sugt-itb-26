@@ -1,6 +1,5 @@
 "use client";
 
-import { formatRupiah } from "@sugt/domain";
 import { Alert, AlertDescription } from "@sugt/ui/components/alert";
 import { Button } from "@sugt/ui/components/button";
 import { Input } from "@sugt/ui/components/input";
@@ -10,20 +9,21 @@ import { useId, useState, useTransition } from "react";
 import { type KeuanganSourceSaveResult, setKeuanganSourceAction } from "./actions";
 
 /**
- * What a save says. A good one gives the tab's Kelompok count and its grand total Realisasi, rounded
- * to the rupiah, so the Administrator can check it against the sheet's own total row at once (#571).
- * A refused one gives the reader's specific reason, naming the row or column.
+ * What a save says. A good one lists each tab read and how many rows it holds, so the Administrator
+ * can check them against the workbook at once (#571, #600). A refused one gives the reader's specific
+ * reason, naming the tab and the row or column.
  */
 export function keuanganSaveMessage(result: KeuanganSourceSaveResult): string {
   return result.ok
-    ? `Tersimpan: ${result.kelompok} Kelompok, total Realisasi ${formatRupiah(Math.round(result.totalRealisasi))}.`
+    ? `Tersimpan. Tab terbaca: ${result.tabs.map((tab) => `${tab.sheet} (${tab.rowCount} baris)`).join(", ")}.`
     : result.detail;
 }
 
 /**
- * **The paste-and-save form** on the Block B source card: one field for the Block B tab's browser
- * address and **Simpan**. Saving reads the whole tab before storing anything (`setKeuanganSourceAction`),
- * so the answer — the confirmation, or why the tab was refused — shows beneath the field.
+ * **The paste-and-save form** on the Keuangan source card: one field for the LPJ workbook's browser
+ * address and **Simpan**. Saving reads the whole workbook before storing anything
+ * (`setKeuanganSourceAction`), so the answer — the confirmation, or why it was refused — shows beneath
+ * the field.
  */
 export function KeuanganSourceForm() {
   const [text, setText] = useState("");
@@ -45,7 +45,7 @@ export function KeuanganSourceForm() {
         });
       }}
     >
-      <Label htmlFor={inputId}>Alamat tab Blok B</Label>
+      <Label htmlFor={inputId}>Alamat workbook LPJ</Label>
       <div className="flex flex-col gap-2 sm:flex-row">
         {/* `type="text"`, not `url`: the browser's own check would pre-empt the reason the server gives. */}
         <Input
@@ -55,7 +55,7 @@ export function KeuanganSourceForm() {
           required
           aria-invalid={refused || undefined}
           aria-describedby={result ? resultId : undefined}
-          placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…"
+          placeholder="https://docs.google.com/spreadsheets/d/…/edit"
           value={text}
           onChange={(event) => {
             setText(event.target.value);

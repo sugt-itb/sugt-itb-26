@@ -435,6 +435,13 @@
       "when": 1797701836165,
       "tag": "0061_session_material",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797841748710,
+      "tag": "0062_keuangan_lpj_workbook",
+      "breakpoints": true
     }
   ]
 }
