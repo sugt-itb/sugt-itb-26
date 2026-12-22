@@ -67,7 +67,7 @@ export const BLOK_COLUMNS = {
 
 export type BlokColumn = keyof typeof BLOK_COLUMNS;
 
-/** The figures that make a row a Budget Line. */
+/** A Budget Line's figures. A Moda row or a total row carries some of them too, and is told apart first. */
 const LINE_FIGURES: readonly BlokColumn[] = ["Pagu RAB", "Realisasi", "Sisa", "Status"];
 
 /**
@@ -312,6 +312,12 @@ function readDetail(
   let loose = false;
   let rowCount = 0;
 
+  /** Put `row` on the Budget Line above it, or fail the tab where there is none. */
+  const hold = (kind: HeldRow["kind"], row: BlokRow, what: string) =>
+    line === null
+      ? fail(`Baris ${row.sheetRow}: ${what} tanpa Budget Line di atasnya.`)
+      : line.rows.push({ kind, row });
+
   for (let index = headerIndex + 1; index < grid.rows.length; index++) {
     const cells = cellsUnder(grid.rows[index], columns);
     if (cells === null) continue;
@@ -339,15 +345,9 @@ function readDetail(
       loose = false;
       entries.push({ kind: "kelompok", kelompok });
     } else if (ownLine && kode === "" && uraian.startsWith("Luring ")) {
-      if (line === null) {
-        fail(`Baris ${row.sheetRow}: baris Luring tanpa Budget Line di atasnya.`);
-      }
-      line!.rows.push({ kind: "luring", row });
+      hold("luring", row, "baris Luring");
     } else if (kode === "" && isModa(cells)) {
-      if (line === null) {
-        fail(`Baris ${row.sheetRow}: baris subtotal transport tanpa Budget Line di atasnya.`);
-      }
-      line!.rows.push({ kind: "moda", row });
+      hold("moda", row, "baris subtotal transport");
     } else if (kode === "" && uraian.startsWith("TOTAL") && hasFigures) {
       kelompok = null;
       line = null;
@@ -364,10 +364,7 @@ function readDetail(
         entries.push({ kind: "line", line });
       }
     } else if (cells.Nilai !== null && kelompok !== null) {
-      if (line === null) {
-        fail(`Baris ${row.sheetRow}: pengeluaran di bawah Kelompok tanpa Budget Line di atasnya.`);
-      }
-      line!.rows.push({ kind: "expenditure", row });
+      hold("expenditure", row, "pengeluaran di bawah Kelompok");
     } else if (cells.Nilai !== null) {
       if (line !== null && !(loose && kode === "") && belongsTo(kode, lineKode)) {
         line.rows.push({ kind: "expenditure", row });

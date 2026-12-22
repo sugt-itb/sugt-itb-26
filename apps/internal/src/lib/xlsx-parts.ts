@@ -193,7 +193,10 @@ function cellsOfRange(range: string): CellPosition[] {
  */
 export type VerticalMerge = { column: number; rows: number[] };
 
-/** Every vertical merge in the sheet. A `<mergeCell>` spanning columns, over any rows, is not one. */
+/**
+ * Every vertical merge in the sheet, up to {@link MAX_RANGE_CELLS} rows long. A `<mergeCell>` spanning
+ * columns, over any rows, is not one.
+ */
 export function verticalMergesIn(xml: string): VerticalMerge[] {
   return [...xml.matchAll(/<(?:\w+:)?mergeCell\b[^>]*>/g)].flatMap(([tag]) => {
     const cells = cellsOfRange(attributes(tag).get("ref") ?? "");

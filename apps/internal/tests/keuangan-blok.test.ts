@@ -45,6 +45,13 @@ async function blokC(rows: (XlsxCell[] | null)[] = blokRows("C", "link")): Promi
 const expenditures = (line: BudgetLine) =>
   line.rows.flatMap(({ kind, row }) => (kind === "expenditure" ? [row] : []));
 
+/** The Budget Line at `index` of the tab's entries, failing the test when that is another kind. */
+function lineAt(tab: BlokTab, index: number): BudgetLine {
+  const entry = tab.entries[index];
+  if (entry?.kind !== "line") throw new Error(`Entry ${index} is no Budget Line`);
+  return entry.line;
+}
+
 const sheetRows = (rows: BlokRow[]) => rows.map((row) => row.sheetRow);
 
 /** A line as its rows: its own, then what it holds, each by kind and sheet row, in order. */
@@ -71,10 +78,7 @@ describe("the Blok tabs", () => {
       const tab = read[slug];
       if (!tab.ok) throw new Error(`${slug} failed: ${tab.detail}`);
       expect(tab.rowCount).toBe(10);
-      const line = tab.tab.entries[0];
-      expect(line?.kind === "line" && expenditures(line.line)[0]!.cells.Sifat).toEqual(
-        text("Riil"),
-      );
+      expect(expenditures(lineAt(tab.tab, 0))[0]!.cells.Sifat).toEqual(text("Riil"));
     }
   });
 
@@ -166,9 +170,7 @@ describe("the Blok tabs", () => {
   });
 
   it("reads a bukti cell's hyperlink, a bukti with none as plain text, and dates as written", async () => {
-    const [first] = (await blokC()).entries;
-    if (first?.kind !== "line") throw new Error("Expected C.1 first");
-    const [a, b] = expenditures(first.line);
+    const [a, b] = expenditures(lineAt(await blokC(), 0));
 
     expect(a!.cells.Bukti).toEqual(
       text("bukti-1a", "https://drive.google.com/file/d/made-up-C-bukti-1a/view"),
@@ -544,6 +546,29 @@ describe("transport subtotals and the grand total", () => {
       lines: [{ line: 4, rows: ["expenditure 5"] }, { line: 6 }, { line: 7 }],
     });
   });
+
+  it("reads a TOTAL row with a Kode as a Budget Line, and one with no figures as an Expenditure", async () => {
+    const rows = blokRows("C", "link");
+    rows[10] = detailRow({ Kode: "C.3", Uraian: "TOTAL Contoh", "Pagu RAB": 5 });
+    rows[11] = detailRow({ Uraian: "TOTAL Tiket Contoh", Nilai: 5 });
+
+    expect(shape((await blokC(rows)).entries)[2]).toEqual({ line: 11, rows: ["expenditure 12"] });
+  });
+
+  it("reads both kinds of row on a tab with no Kelompok level", async () => {
+    const rows = blokRows("C", "link");
+    rows[11] = detailRow({ Uraian: "· Bus Contoh", Realisasi: 5 });
+    // After C.13 (13), directly under the Blok: the subtotal is still C.3's, the line above it.
+    rows[13] = detailRow({ Uraian: "· Kereta Contoh", Realisasi: 5 });
+    rows.push(detailRow({ Uraian: "TOTAL Contoh", Realisasi: 10 }));
+
+    expect(shape((await blokC(rows)).entries).slice(2)).toEqual([
+      { line: 11, rows: ["moda 12", "moda 14"] },
+      { loose: 13 },
+      { line: 15 },
+      { total: 16 },
+    ]);
+  });
 });
 
 describe("merged cells", () => {
@@ -563,11 +588,10 @@ describe("merged cells", () => {
     const { tab } = await merged(["J7:J9"], (rows) => {
       rows[7]![9] = null;
     });
-    const [first] = tab.entries;
-    if (first?.kind !== "line") throw new Error("Expected C.1 first");
+    const first = lineAt(tab, 0);
 
     const bukti = text("bukti-1a", "https://drive.google.com/file/d/made-up-C-bukti-1a/view");
-    expect(expenditures(first.line).map((row) => row.cells.Bukti)).toEqual([bukti, bukti, bukti]);
+    expect(expenditures(first).map((row) => row.cells.Bukti)).toEqual([bukti, bukti, bukti]);
   });
 
   it("repeats a merged Kode and Uraian on the second row, which keeps its parent", async () => {
@@ -575,16 +599,15 @@ describe("merged cells", () => {
       // Row 10 becomes the second payment of row 9's Expenditure.
       rows[9] = detailRow({ Nilai: 2_000 });
     });
-    const [first] = tab.entries;
-    if (first?.kind !== "line") throw new Error("Expected C.1 first");
+    const first = lineAt(tab, 0);
 
-    expect(lineShape(first.line).rows).toEqual([
+    expect(lineShape(first).rows).toEqual([
       "expenditure 7",
       "expenditure 8",
       "expenditure 9",
       "expenditure 10",
     ]);
-    expect(expenditures(first.line)[3]!.cells).toMatchObject({
+    expect(expenditures(first)[3]!.cells).toMatchObject({
       Kode: text("C.1.2"),
       Uraian: text("Pengeluaran 1c"),
       Nilai: number(2_000),
@@ -597,10 +620,9 @@ describe("merged cells", () => {
       rows[7]![2] = null;
       rows[7]![3] = null;
     });
-    const [first] = tab.entries;
-    if (first?.kind !== "line") throw new Error("Expected C.1 first");
+    const first = lineAt(tab, 0);
 
-    expect(expenditures(first.line)[1]!.cells).toMatchObject({
+    expect(expenditures(first)[1]!.cells).toMatchObject({
       Tanggal: { kind: "date", day: "2026-10-12", link: null },
       Sifat: text("Riil"),
       Keterangan: text("Ket bersama"),
@@ -611,10 +633,8 @@ describe("merged cells", () => {
     const { tab } = await merged(["F10:F11", "G10:G11", "H10:H11", "I10:I11"], (rows) => {
       rows[10] = detailRow({ Kode: "C.2.1", Nilai: 1_000 });
     });
-    const line = tab.entries[1];
-    if (line?.kind !== "line") throw new Error("Expected C.2 second");
 
-    expect(expenditures(line.line)[0]!.cells).toMatchObject({
+    expect(expenditures(lineAt(tab, 1))[0]!.cells).toMatchObject({
       "Pagu RAB": null,
       Realisasi: null,
       Sisa: null,
@@ -650,14 +670,15 @@ describe("merged cells", () => {
     expect(rowCount).toBe(10);
   });
 
-  it("leaves a merge across columns alone, whether one row or several", async () => {
-    const { tab } = await merged(["A1:K2", "A7:B8"]);
-    const [first] = tab.entries;
-    if (first?.kind !== "line") throw new Error("Expected C.1 first");
+  it("leaves a merge across columns alone, over one row or several", async () => {
+    // A note line above the table, and a block whose first cell, C.1's Kode (8), has a value to repeat.
+    const { tab } = await merged(["A2:K2", "A8:B9"], (rows) => {
+      rows[8]![0] = null;
+    });
 
-    expect(expenditures(first.line)[1]!.cells).toMatchObject({
-      Kode: text("C.1"),
-      Uraian: text("Pengeluaran 1b"),
+    expect(expenditures(lineAt(tab, 0))[2]!.cells).toMatchObject({
+      Kode: null,
+      Uraian: text("Pengeluaran 1c"),
     });
     expect(tab.header.cells.Uraian).toEqual(text("Blok Lain Contoh"));
   });
