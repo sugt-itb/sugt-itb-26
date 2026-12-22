@@ -140,10 +140,10 @@ export function CellContent({
 }
 
 const TEXT = "whitespace-pre-wrap";
-const FIGURE = "text-right whitespace-nowrap tabular-nums";
+const FIGURE = "text-right whitespace-pre tabular-nums";
 
 /** How a column's cells are aligned and wrapped. */
-const CELL_CLASS: Record<ColumnKind, string> = {
+export const CELL_CLASS: Record<ColumnKind, string> = {
   text: cn("text-left", TEXT),
   status: cn("text-left", TEXT),
   date: cn("text-center", TEXT),

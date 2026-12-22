@@ -1358,7 +1358,8 @@ workbook, are read-only, are not a trip's Uang Perjalanan Terpakai, and when the
 
 - **Blok B and D** add a **Kelompok** level — the workbook's word for a Sub-Cluster, shown as written
   and linking nowhere. A Kelompok row (`K1-G03`) shows the first line of its Uraian, the Kelompok's
-  name, while closed, and all of it, with its Schools, while open.
+  name, while closed, and all of it, with its Schools, while open. One with nothing under it does not
+  open, and shows all of it.
   - **Blok B** has its **Klaster table** above the detail table, under the sheet's own title
     (`A. REKAP PER KLASTER`): **Klaster**, **Wilayah**, **Kelompok**, **Sekolah**, **Pagu RAB**,
     **Realisasi**, **Sisa**, **Serapan** and **Kelompok ⚠**, a row per Klaster and `TOTAL`, as
@@ -1371,7 +1372,7 @@ workbook, are read-only, are not a trip's Uang Perjalanan Terpakai, and when the
     Status and a Keterangan. A **line coded for the Blok itself** — `D.<name>` where the name is not a
     Kelompok's `G<n>`, like `D.Expo` after the last Kelompok — ends the Kelompok above it and stands
     directly under the Blok, in its sheet position, with its own Expenditures.
-  - Blok B runs to about two thousand rows, so a group's rows are drawn only while it is open.
+  - Blok B runs to about two thousand rows, so a Kelompok's rows are drawn only while it is open.
 
   A missing Klaster header fails Blok B alone, as does anything but a section title between the
   Klaster table and the detail header. So does, in either tab, a Luring row or an Expenditure with no

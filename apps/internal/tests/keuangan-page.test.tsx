@@ -1,4 +1,4 @@
-import { BlokTable } from "-/app/(app)/keuangan/blok-view";
+import { BlokTable, BlokView } from "-/app/(app)/keuangan/blok-view";
 import Page from "-/app/(app)/keuangan/page";
 import type { BlokTab } from "-/lib/keuangan/blok";
 import type { BlokSlug } from "-/lib/keuangan/tabs";
@@ -409,7 +409,7 @@ async function blokTab(slug: BlokSlug, blok?: Parameters<typeof lpjWorkbook>[1])
   return result.workbook[slug].tab;
 }
 
-/** The markup of `tab` with the groups at the sheet rows `open` opened. */
+/** The markup of `tab` with the rows at the sheet rows `open` opened. */
 const markup = (tab: BlokTab, open: number[] = []) =>
   renderToStaticMarkup(
     <BlokTable
@@ -623,15 +623,36 @@ describe("a Blok tab", () => {
     expect(aligned(paid)).toEqual(expected);
   });
 
-  it("fixes the Kode column, and no other, over an opaque row", async () => {
-    const table = detailTable(markup(await blokTab("blok-b"), [12]));
+  it("fixes the Kode column, and no other, over a row whose shade is opaque", async () => {
+    const rows = [
+      ...blokBRows(),
+      detailRow({ Uraian: "· Bus Contoh", Realisasi: 5 }),
+      detailRow({ Uraian: "TOTAL", Realisasi: 5 }),
+    ];
+    const table = detailTable(markup(await blokTab("blok-b", { B: blokBSheet(rows) }), [12, 22]));
 
+    const shades: Record<string, string> = {};
     for (const row of table.match(/<tr[^]*?<\/tr>/g)!) {
       const cells = row.match(/<t[dh] [^>]*>/g)!;
       expect(cells.map((cell) => cell.includes("sticky"))).toEqual(cells.map((_, at) => at === 0));
       expect(cells[0]).toContain("bg-inherit");
-      // A shade such as `bg-muted/50` would let the scrolled cells show through the fixed one.
-      expect(/^<tr[^>]*>/.exec(row)![0]).not.toMatch(/bg-[a-z-]+\/\d+/);
+      // The scrolled cells would show through anything but a full mix of two opaque colours, and
+      // through a row with no shade to mix.
+      const tag = /^<tr[^>]*>/.exec(row)![0];
+      expect(tag).toContain(
+        " [--row:color-mix(in_oklch,var(--foreground)_var(--shade),var(--background))] bg-(--row) hover:bg-(--row) has-aria-expanded:bg-(--row)",
+      );
+      const level = /data-level="(\w+)"/.exec(tag)?.[1] ?? "header";
+      shades[level] = / \[--shade:(\d+)%\]/.exec(tag)![1]!;
+    }
+
+    // Every level stands out from the plain rows.
+    const plain = ["header", "moda", "expenditure"];
+    expect(Object.keys(shades).sort()).toEqual(
+      [...plain, "blok", "kelompok", "line", "luring", "total"].sort(),
+    );
+    for (const [level, shade] of Object.entries(shades)) {
+      expect([level, shade === "0"]).toEqual([level, plain.includes(level)]);
     }
   });
 });
@@ -712,11 +733,18 @@ describe("Blok B and D", () => {
       "kelompok: Kelompok Contoh Dua",
       "total: TOTAL KESELURUHAN",
     ]);
+    // The Kode of a line, a subtotal and each Expenditure, as the sheet has them.
+    expect(
+      detailRows(html)
+        .slice(2, 9)
+        .map(({ cells }) => cells[0]),
+    ).toEqual(["1.1", "", "", "1.1.1", "", "1.1", "1.1.2"]);
     expect(detailRows(html).filter(({ toggle }) => toggle !== null)).toMatchObject([
       { level: "kelompok", toggle: "true" },
       { level: "kelompok", toggle: "false" },
     ]);
     expect(html).toMatch(/<td[^>]*whitespace-pre-wrap[^>]*> {3}· Kereta Contoh</);
+    expect(html).toMatch(/<td[^>]*whitespace-pre-wrap[^>]*><button/);
     // The page adds no indentation of its own.
     expect(detailTable(html)).not.toMatch(/<t[dr] [^>]*\bpl-\d/);
     expect(outline(markup(tab)).at(-1)).toBe("total: TOTAL KESELURUHAN");
@@ -734,7 +762,7 @@ describe("Blok B and D", () => {
     expect(last.cells[1]).toBe("Kelompok Tanpa Line\nSMA Contoh Empat");
   });
 
-  it("shows Blok D's event line as a group of its own, directly under the Blok", async () => {
+  it("shows Blok D's event line as an outermost row, directly under the Blok", async () => {
     const tab = await blokTab("blok-d");
 
     expect(detailRows(markup(tab)).at(-1)).toMatchObject({ level: "line", toggle: "false" });
@@ -764,7 +792,7 @@ describe("Blok B and D", () => {
   });
 });
 
-describe("opening and closing groups", () => {
+describe("opening and closing rows", () => {
   /** Press the control whose content includes `label`, and return the sheet rows it asks to be open. */
   function press(tab: BlokTab, open: number[], label: string): number[] {
     const onOpenChange = vi.fn<(open: ReadonlySet<number>) => void>();
@@ -779,7 +807,7 @@ describe("opening and closing groups", () => {
     return [...onOpenChange.mock.calls[0]![0]].sort((a, b) => a - b);
   }
 
-  it("opens a closed group and closes an open one, leaving the others as they were", async () => {
+  it("opens a closed row and closes an open one, leaving the others as they were", async () => {
     const tab = await blokTab("blok-b");
 
     expect(press(tab, [], "K1-G01")).toEqual([12]);
@@ -787,16 +815,33 @@ describe("opening and closing groups", () => {
     expect(press(tab, [12, 22], "K1-G01")).toEqual([22]);
   });
 
-  it("opens every group with Buka semua and closes them with Tutup semua", async () => {
+  it("opens every row with Buka semua and closes them with Tutup semua", async () => {
     const tab = await blokTab("blok-d");
 
     expect(press(tab, [3], "Buka semua")).toEqual([3, 8, 12]);
     expect(press(tab, [3, 8, 12], "Tutup semua")).toEqual([]);
   });
 
+  it("starts each Blok tab closed, whatever was open on the last one", async () => {
+    vi.mocked(requirePerson).mockResolvedValue(person("Staff", ["Administrator"]));
+    await storeSource();
+    vi.mocked(fetchLpjWorkbook).mockResolvedValue(await WORKBOOK);
+    // React keeps a component's state between two pages that render it at the same place and key.
+    const keyOf = async (tab: BlokSlug) => {
+      const page = await Page({ searchParams: Promise.resolve({ tab }) } as never);
+      return [...elements(page)].find(({ type }) => type === BlokView)!.key;
+    };
+
+    expect(await keyOf("blok-b")).not.toBe(await keyOf("blok-d"));
+  });
+
   it("shows neither on a tab with nothing to open", async () => {
-    const header = blokRows("C", "link").slice(0, 5);
-    const tab = await blokTab("blok-c", { C: blokSheet("C", "link", header) });
+    // The Blok row, and the three Budget Lines (10, 11, 15) with nothing under them.
+    const rows = blokRows("C", "link");
+    const empty = [...rows.slice(0, 5), rows[9]!, rows[10]!, rows[14]!];
+    const tab = await blokTab("blok-c", { C: blokSheet("C", "link", empty) });
+
+    expect(detailRows(markup(tab))).toHaveLength(4);
 
     expect(markup(tab)).not.toMatch(/Buka semua|Tutup semua/);
     expect(markup(await blokTab("blok-c"))).toMatch(/Buka semua[^]*Tutup semua/);

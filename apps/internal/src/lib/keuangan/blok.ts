@@ -99,7 +99,7 @@ export type BudgetLine = { row: BlokRow; rows: HeldRow[] };
  * Sub-Cluster (CONTEXT.md), kept under the workbook's word because it is shown as written and linked
  * to no Sub-Cluster.
  */
-export type Kelompok = { row: BlokRow; lines: BudgetLine[] };
+type Kelompok = { row: BlokRow; lines: BudgetLine[] };
 
 /**
  * What follows the Blok header, in sheet order: a Kelompok (Blok B and D), a Budget Line, an

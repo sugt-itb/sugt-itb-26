@@ -5,6 +5,7 @@ import {
   type BlokEntry,
   type BlokRow,
   type BlokTab,
+  type BudgetLine,
   type HeldRow,
   KLASTER_COLUMNS,
   type KlasterColumn,
@@ -23,7 +24,14 @@ import { cn } from "@sugt/ui/lib/utils";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
-import { CellContent, type ColumnKind, SheetLine, SheetTable, SheetTableCell } from "./sheet-cell";
+import {
+  CELL_CLASS,
+  CellContent,
+  type ColumnKind,
+  SheetLine,
+  SheetTable,
+  SheetTableCell,
+} from "./sheet-cell";
 
 /** How each Blok column is formatted. */
 const KIND: Record<BlokColumn, ColumnKind> = {
@@ -72,34 +80,34 @@ const KLASTER_KIND: Record<KlasterColumn, ColumnKind> = {
 /** What a row of the detail table is. */
 type Level = "blok" | "kelompok" | "line" | "total" | HeldRow["kind"];
 
-/** A row of the detail table, and what it is. */
-type LevelRow = { level: Level; row: BlokRow };
-
 /**
- * An outermost row of the detail table and the rows under it, which it opens to: a Kelompok's Budget
- * Lines and everything they hold, or a Budget Line's own rows. Any other row has none.
+ * A row of the detail table, what it is, and the rows inside it. Only an outermost row has any, and
+ * opens to them: a Kelompok to its Budget Lines and everything they hold, a Budget Line outside any
+ * Kelompok to its own rows.
  */
-type Group = LevelRow & { under: LevelRow[] };
+type LevelRow = { level: Level; row: BlokRow; inside: LevelRow[] };
 
-const levelRows = (rows: HeldRow[]): LevelRow[] =>
-  rows.map(({ kind, row }) => ({ level: kind, row }));
+const levelRow = (level: Level, row: BlokRow, inside: LevelRow[] = []): LevelRow => ({
+  level,
+  row,
+  inside,
+});
 
-function groupOf(entry: BlokEntry): Group {
+const heldRows = (line: BudgetLine): LevelRow[] =>
+  line.rows.map(({ kind, row }) => levelRow(kind, row));
+
+/** An entry as its outermost row. */
+function outermostRow(entry: BlokEntry): LevelRow {
   if (entry.kind === "kelompok") {
     const { row, lines } = entry.kelompok;
-    const under = lines.flatMap((line) => [
-      { level: "line" as const, row: line.row },
-      ...levelRows(line.rows),
-    ]);
-    return { level: "kelompok", row, under };
+    const inside = lines.flatMap((line) => [levelRow("line", line.row), ...heldRows(line)]);
+    return levelRow("kelompok", row, inside);
   }
-  if (entry.kind === "line") {
-    return { level: "line", row: entry.line.row, under: levelRows(entry.line.rows) };
-  }
-  return { level: entry.kind, row: entry.row, under: [] };
+  if (entry.kind === "line") return levelRow("line", entry.line.row, heldRows(entry.line));
+  return levelRow(entry.kind, entry.row);
 }
 
-/** `open` with one group's row pressed: opened if it was closed, closed if it was open. */
+/** `open` with one row pressed: opened if it was closed, closed if it was open. */
 function toggled(open: ReadonlySet<number>, sheetRow: number): ReadonlySet<number> {
   const next = new Set(open);
   if (!next.delete(sheetRow)) next.add(sheetRow);
@@ -112,8 +120,8 @@ function toggled(open: ReadonlySet<number>, sheetRow: number): ReadonlySet<numbe
  * sheet order with every column. Levels are told apart by weight and shade ({@link LEVEL_CLASS}); the
  * page adds no indentation, and the spaces Finance indents with are kept.
  *
- * **Only the outermost groups collapse** — a Kelompok, or a Budget Line outside any — and all start
- * closed. A group's rows are drawn only while it is open, since Blok B runs to thousands, but they are
+ * **Only the outermost rows open and close** — a Kelompok, or a Budget Line outside any — and all start
+ * closed. The rows inside one are drawn only while it is open, since Blok B runs to thousands, but they are
  * already in the page's data, so opening one is state, not a fetch.
  */
 export function BlokView({ tab }: { tab: BlokTab }) {
@@ -129,7 +137,7 @@ export function BlokView({ tab }: { tab: BlokTab }) {
 }
 
 /**
- * {@link BlokView} with the groups open whose sheet rows are in `open`; a control calls `onOpenChange`
+ * {@link BlokView} with the outermost rows open whose sheet rows are in `open`; a control calls `onOpenChange`
  * with the set it asks for. Holds no state, so it renders the same for the same rows.
  */
 export function BlokTable({
@@ -141,14 +149,12 @@ export function BlokTable({
   open: ReadonlySet<number>;
   onOpenChange: (open: ReadonlySet<number>) => void;
 }) {
-  const groups = tab.entries.map(groupOf);
-  const openable = groups.filter(({ under }) => under.length > 0).map(({ row }) => row.sheetRow);
+  const outermost = tab.entries.map(outermostRow);
+  const openable = outermost.filter(({ inside }) => inside.length > 0);
   // An Expenditure can belong to a Budget Line and still stand after one directly under the Blok, so
-  // the rows shown are put back in sheet order rather than left group by group.
-  const rows = groups
-    .flatMap((group): (LevelRow | Group)[] =>
-      open.has(group.row.sheetRow) ? [group, ...group.under] : [group],
-    )
+  // the rows shown are put back in sheet order rather than left under their outermost row.
+  const rows = outermost
+    .flatMap((shown) => (open.has(shown.row.sheetRow) ? [shown, ...shown.inside] : [shown]))
     .sort((a, b) => a.row.sheetRow - b.row.sheetRow);
 
   return (
@@ -178,7 +184,7 @@ export function BlokTable({
               variant="outline"
               size="sm"
               onClick={() => {
-                onOpenChange(new Set(openable));
+                onOpenChange(new Set(openable.map(({ row }) => row.sheetRow)));
               }}
             >
               Buka semua
@@ -213,29 +219,25 @@ export function BlokTable({
               row={tab.header}
               headings={tab.headings}
             />
-            {rows.map((shown) => {
-              const { level, row } = shown;
-              const under = "under" in shown ? shown.under.length : 0;
-              return (
-                <DetailRow
-                  key={row.sheetRow}
-                  level={level}
-                  row={row}
-                  headings={tab.headings}
-                  toggle={
-                    under > 0
-                      ? {
-                          isOpen: open.has(row.sheetRow),
-                          under,
-                          onPress: () => {
-                            onOpenChange(toggled(open, row.sheetRow));
-                          },
-                        }
-                      : undefined
-                  }
-                />
-              );
-            })}
+            {rows.map(({ level, row, inside }) => (
+              <DetailRow
+                key={row.sheetRow}
+                level={level}
+                row={row}
+                headings={tab.headings}
+                toggle={
+                  inside.length > 0
+                    ? {
+                        isOpen: open.has(row.sheetRow),
+                        rowCount: inside.length,
+                        onPress: () => {
+                          onOpenChange(toggled(open, row.sheetRow));
+                        },
+                      }
+                    : undefined
+                }
+              />
+            ))}
           </TableBody>
         </Table>
       </div>
@@ -245,10 +247,11 @@ export function BlokTable({
 
 /**
  * A row's background: `--shade` of the text colour in the page's, opaque, so that nothing shows through
- * the fixed Kode cell. It replaces all three translucent backgrounds `@sugt/ui`'s `TableRow` sets.
+ * the fixed Kode cell. It replaces the two translucent backgrounds `@sugt/ui`'s `TableRow` sets, on
+ * hover and around an open toggle.
  */
 const SHADED =
-  "bg-[color-mix(in_oklch,var(--foreground)_var(--shade),var(--background))] hover:bg-[color-mix(in_oklch,var(--foreground)_var(--shade),var(--background))] has-aria-expanded:bg-[color-mix(in_oklch,var(--foreground)_var(--shade),var(--background))]";
+  "[--row:color-mix(in_oklch,var(--foreground)_var(--shade),var(--background))] bg-(--row) hover:bg-(--row) has-aria-expanded:bg-(--row)";
 
 /** How each level stands out: by weight and shade, never by position. */
 const LEVEL_CLASS: Record<Level, string> = {
@@ -261,19 +264,19 @@ const LEVEL_CLASS: Record<Level, string> = {
   expenditure: "[--shade:0%] hover:[--shade:2%]",
 };
 
-/** A group's toggle: whether it is open, how many rows are under it, and what pressing it does. */
-type GroupToggle = { isOpen: boolean; under: number; onPress: () => void };
+/** An outermost row's toggle: whether it is open, how many rows are inside, and what pressing it does. */
+type RowToggle = { isOpen: boolean; rowCount: number; onPress: () => void };
 
 /**
  * One row of the detail table, a cell per heading. With a `toggle`, its Kode is the button that opens
- * and closes its group, and a closed Kelompok's Uraian is its first line, the Kelompok's name.
+ * and closes it, and a closed Kelompok's Uraian is its first line, the Kelompok's name.
  */
 function DetailRow({
   level,
   row,
   headings,
   toggle,
-}: LevelRow & { headings: SheetHeading<BlokColumn>[]; toggle?: GroupToggle }) {
+}: Omit<LevelRow, "inside"> & { headings: SheetHeading<BlokColumn>[]; toggle?: RowToggle }) {
   const { Uraian } = row.cells;
   const named = level === "kelompok" && toggle?.isOpen === false && Uraian?.kind === "text";
   const cells = named
@@ -288,7 +291,7 @@ function DetailRow({
         column === "Kode" && toggle ? (
           <TableCell
             key={column}
-            className={cn("text-left whitespace-pre-wrap", COLUMN_CLASS.Kode)}
+            className={cn(CELL_CLASS[KIND.Kode], COLUMN_CLASS.Kode)}
           >
             <button
               type="button"
@@ -301,7 +304,7 @@ function DetailRow({
                 className={cn("size-4 shrink-0 transition-transform", toggle.isOpen && "rotate-90")}
               />
               <CellContent cell={cells.Kode} />
-              <span className="sr-only">{` — ${toggle.under} baris`}</span>
+              <span className="sr-only">{` — ${toggle.rowCount} baris`}</span>
             </button>
           </TableCell>
         ) : (
