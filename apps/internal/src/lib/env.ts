@@ -9,10 +9,8 @@
  * The variables this app reads — `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`,
  * `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, ITB sign-in's `MICROSOFT_CLIENT_ID`,
  * `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID` and `MICROSOFT_OAUTH_REDIRECT_URL`,
- * Cerita's `SUPABASE_URL` and
- * `SUPABASE_SERVICE_ROLE_KEY`, the aggregates' `AGGREGATES_SECRET`, the
- * revalidation call's `REVALIDATE_SECRET` and `PUBLIC_APP_URL`, `/kalender`'s
- * `JADWAL_SHEET_CSV_URL`, and the company Drive connection's
+ * the aggregates' `AGGREGATES_SECRET`, `/kalender`'s `JADWAL_SHEET_CSV_URL`, and the
+ * company Drive connection's
  * `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`,
  * `GOOGLE_DRIVE_ACCOUNT_EMAIL` and `DRIVE_TOKEN_KEY`, and the Unified Dashboard's
  * `UNIFIED_DASHBOARD_JWT_SECRET`, `UNIFIED_DASHBOARD_JWT_ISSUER` and

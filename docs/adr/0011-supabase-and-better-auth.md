@@ -4,7 +4,8 @@
 > Receipts move out of Supabase Storage to the company's Google Drive, link-readable per
 > transaction. The Consequence below about receipts in a private bucket behind signed URLs holds only
 > for legacy receipts, until they are migrated and the `receipts` bucket is deleted. Supabase still
-> holds the database and the `public-media` bucket.
+> holds the database. The `public-media` bucket is no longer used either: see
+> [the amendment at the end](#amendment-2026-12-28-supabase-is-the-database-only).
 
 [ADR-0005](./0005-postgres-for-the-invariants-not-the-scale.md) left the vendor open. It is
 Supabase Pro, for the managed Postgres and the object storage, with both apps on Vercel. Sign-in
@@ -94,3 +95,11 @@ enforcement points**.
 mechanism is needed at all. What that second mechanism _is_ moved from the plugin to a
 per-request `person.active` read; that it is _needed_ did not change. The argument for it
 lives in ADR-0013's amendment, and this Consequence now rests on it.
+
+## Amendment (2026-12-28): Supabase is the database only
+
+The `public-media` bucket is no longer used: Stories are gone
+([ADR-0067](./0067-stories-are-no-longer-written-or-published.md), [#614](https://github.com/sugt-itb/sugt-itb-26/issues/614)). The
+internal app no longer has a Supabase client or a service-role key either. Supabase holds the database
+and nothing else; the bucket itself is deleted by hand
+([#615](https://github.com/sugt-itb/sugt-itb-26/issues/615)).

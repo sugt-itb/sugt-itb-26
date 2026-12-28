@@ -115,8 +115,7 @@ can read every Session, every Class Record and Session Record, and every progres
 Groups assembled per
 Perjadin and no standing team per Cluster, that openness _is_ the continuity mechanism.
 Perjadin Reports and their financial detail are Staff-only. Writing stays with the
-record's owner throughout. Publishing to the public site is Staff-only; every Group
-contains a Staff member by construction, so no trip's material is unreachable.
+record's owner throughout.
 
 **Popups that take data are a big fixed panel** (#417), because Staff work the tool mostly from
 phones during a Perjadin. Catatan Sesi, Tambah/Ubah Sesi, Ubah Group,
@@ -1159,57 +1158,6 @@ the page. It downloads that tab's own file:
   scope covers, then `tersaring` when a score filter is on, or `semua` with neither.
 - The screen keeps its choices in the browser, so the button's link carries them as query
   parameters; a bad or missing one falls back to the default.
-
-### Publishing
-
-Staff write **Stories** here — prose and photographs about **exactly one School** — and the
-public app fetches the published ones through the same mechanism as
-the figures. Staff-only, per
-[ADR-0004](./adr/0004-delivery-data-is-open-internally-money-is-not.md); every Group
-contains a Staff member by construction, so no trip's material is unreachable.
-
-**No longer deferred.** The authoring UI was left out of the first release partly because
-the public site shipped alone, and it no longer does. That deferral was re-examined rather
-than inherited and dropped: the alternative is launch narrative committed to the repo and
-then migrated into rows once the UI lands, so the material the portfolio leads with gets
-written twice and is meanwhile the one thing on the site a Staff member cannot change.
-**Nothing narrative is hand-seeded, at any point** — the same rule scope figures already
-follow. See the second amendment to
-[ADR-0008](./adr/0008-public-narrative-is-authored-in-the-internal-app.md).
-
-The public site therefore launches with real Stories in the database, which makes the
-launch gate Better Auth, the invite list, the `public-media` bucket, the publishing tables
-and this editor — not the aggregates endpoint alone.
-
-**A Story is about exactly one School**, carries a cover photograph and any number of
-others, and may name a Stream. Its Cluster is the School's and is never chosen separately.
-It is never about a Perjadin; public narrative and the trip that carries the money stay
-apart.
-
-**A Story is either field narrative or a Final Project piece**, and that is the only thing that
-differs between them — same editor, same photographs, same rule that neither is derived from an
-internal record. The distinction exists because the public site gives Final Projects their own
-section rather than a filter on the stories feed. It is also how a Final Project reaches the
-public at all: [ADR-0009](./adr/0009-the-tool-tracks-delivery-not-outcomes.md) still refuses to
-track them, and a curated piece about one is not tracking.
-
-**Prose is written in a visual editor and stored as Markdown.** Staff are describing a school
-visit, not learning syntax. What the editor can produce and what the public site will render are
-one list rather than two — see
-[ADR-0015](./adr/0015-story-bodies-are-markdown-and-the-editor-schema-is-the-allowlist.md), which
-is where that constraint is argued, because the failure it prevents is silent.
-
-**A formatting toolbar sits above the body.** A writer who does not know `##` can still make a
-subheading, and a link — which had no keyboard shortcut and no input rule — becomes reachable at
-all. Seven controls: the paragraph or heading level (Judul 1 is left off, because the Story's title
-is the page's one H1), bold, italic, a bullet and a numbered list, a quote, and a link. Each button
-lights up to show what the caret already carries. The bar is bound to the same one list the editor
-and the public renderer share, so it can never offer a format the body is not allowed to hold.
-
-**A Story is a draft until it is published, and comes down immediately when withdrawn.**
-Publishing or unpublishing tells the public site to refresh rather than waiting for its next
-scheduled one — the site otherwise serves its last good copy indefinitely, which is right for
-a figure and wrong for a photograph someone has asked to have removed.
 
 ### Sub-Clusters — which Schools can share a journey
 
