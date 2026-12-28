@@ -1,9 +1,10 @@
 # Stories are no longer written or published
 
 **Cerita** (the **Story**) goes from both apps, Final Project pieces included, in the four steps
-below. The public site shows the Programme's figures and its own fixed pages, and **carries no narrative at all**. This
-supersedes [ADR-0015](./0015-story-bodies-are-markdown-and-the-editor-schema-is-the-allowlist.md) and
-the narrative half of [ADR-0008](./0008-public-narrative-is-authored-in-the-internal-app.md).
+below. The public site shows the Programme's figures and its own fixed pages, and **carries no
+narrative at all**. This supersedes
+[ADR-0015](./0015-story-bodies-are-markdown-and-the-editor-schema-is-the-allowlist.md) and the
+narrative half of [ADR-0008](./0008-public-narrative-is-authored-in-the-internal-app.md).
 
 ## Why
 
@@ -31,7 +32,8 @@ publishing would not wait on the developer; the path was never the bottleneck.
 1. **The public site** — its pages, its two Story fetches and its refresh route
    ([#613](https://github.com/sugt-itb/sugt-itb-26/issues/613)). Done with this ADR.
 2. **The internal app** — the editor, the Stories routes and `@sugt/story-format`
-   ([#614](https://github.com/sugt-itb/sugt-itb-26/issues/614)). Not yet done.
+   ([#614](https://github.com/sugt-itb/sugt-itb-26/issues/614)). Done: the app opens no Storage
+   bucket, and only the check that locks a Story author's Role still reads the `story` table.
 3. **The backup, the bucket and the environment variables**, by hand
    ([#615](https://github.com/sugt-itb/sugt-itb-26/issues/615)). Not yet done.
 4. **The `story` and `story_photo` tables**
@@ -40,8 +42,9 @@ publishing would not wait on the developer; the path was never the bottleneck.
 
 ## Consequences
 
-- **Between steps 1 and 2, publishing in the internal editor reports a failed refresh**, because the
-  route it calls is gone. Accepted: nobody uses the editor.
+- **Step 2 must not reach an environment before step 1.** Between them, publishing in the internal
+  editor reported a failed refresh, because the route it called was gone. Accepted: nobody used the
+  editor.
 - **The public app has no write-shaped route left.** The refresh route was the only one.
 - **[ADR-0001](./0001-public-site-reads-aggregates-only.md) is unchanged.** Class Records, Session
   Records and Perjadin Reports still never reach a public page. The absence of Stories is not a reason

@@ -30,10 +30,9 @@ convention.
 
 The public app is still a placeholder. The internal one has sign-in — Google, gated by
 the invite list — and nothing on top of it yet. The public site was originally to ship
-first and alone; it now ships last. Neither its figures nor its Stories are authored in this
-repo — both come from the database — so it waits on the internal app, the
-aggregates endpoints, sign-in, the invite list and the Story editor. See the two
-amendments to
+first and alone; it now ships last. Its figures are not authored in this repo — they come
+from the database — so it waits on the internal app, the aggregates endpoints,
+sign-in and the invite list. See the amendments to
 [ADR-0008](./docs/adr/0008-public-narrative-is-authored-in-the-internal-app.md).
 
 ## Working on it
@@ -82,8 +81,8 @@ account (Microsoft) button `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`,
 Provisioning the OAuth clients and supplying the values is separate work; nothing in
 this repo holds them.
 
-The aggregates endpoints add `INTERNAL_APP_URL`, `PUBLIC_APP_URL`,
-`AGGREGATES_SECRET` and `REVALIDATE_SECRET`, all subject to the same rule — and the
+The aggregates endpoints add `INTERNAL_APP_URL` and `AGGREGATES_SECRET`, both
+subject to the same rule — and the
 public app's build _fetches_, so a missing one fails the deploy rather than
 degrading quietly. [`docs/data-model.md`](./docs/data-model.md) says which task
 declares each.

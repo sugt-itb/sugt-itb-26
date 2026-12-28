@@ -30,7 +30,6 @@ const FULL = [
   "/perjadin",
   "/sesi-daring",
   "/feedback",
-  "/cerita",
   "/sekolah",
   "/kelompok-sekolah",
 ];
@@ -55,7 +54,6 @@ describe("sidebarItems", () => {
       "/perjadin",
       "/sesi-daring",
       "/feedback",
-      "/cerita",
       "/sekolah",
       "/kelompok-sekolah",
     ]);
@@ -70,7 +68,6 @@ describe("sidebarItems", () => {
       "/perjadin",
       "/sesi-daring",
       "/feedback",
-      "/cerita",
       "/sekolah",
       "/kelompok-sekolah",
     ]);
@@ -113,7 +110,6 @@ describe("sidebarItems", () => {
       "/perjadin",
       "/sesi-daring",
       "/feedback",
-      "/cerita",
       "/sekolah",
       "/kelompok-sekolah",
     ]);
@@ -134,7 +130,6 @@ describe("sidebarItems", () => {
       "/perjadin",
       "/sesi-daring",
       "/feedback",
-      "/cerita",
       "/sekolah",
       "/kelompok-sekolah",
     ]);
@@ -147,7 +142,6 @@ describe("sidebarItems", () => {
       "/perjadin",
       "/sesi-daring",
       "/feedback",
-      "/cerita",
       "/sekolah",
       "/kelompok-sekolah",
     ]);

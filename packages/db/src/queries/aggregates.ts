@@ -1,32 +1,23 @@
-import type { StoryKind, Stream } from "@sugt/domain";
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { asc, eq } from "drizzle-orm";
 
 import { db } from "../client";
 import { session } from "../schema/delivery";
 import { cluster, province, school } from "../schema/reference";
-import { story, storyPhoto } from "../schema/stories";
 import type { ServiceCaller } from "./caller";
 import { deliveredSessionCount, onDeliveredSessions } from "./delivered-sessions";
 
 /**
- * **The aggregates** — the four payloads `@sugt/public` reads, and the one part of the query layer
+ * **The aggregates** — the two payloads `@sugt/public` reads, and the one part of the query layer
  * whose caller is the [`ServiceCaller`](./caller.ts) arm rather than a `Person`. There is no
  * Staff-only choke point here and no role check: the arm *is* the check, and the shared-secret gate
  * that produces it lives in `@sugt/internal`'s route handlers, which is the only place a
  * `ServiceCaller` is ever minted (`docs/adr/0008-…`).
  *
- * **These four functions sit in one module, against the one-function-per-surface grain**, because
- * they are not four internal screens — they are one external contract with four payloads split by
- * lifetime (ADR-0008's endpoint contract: scope changes ~never, delivery accrues weekly, Stories
- * when someone writes one, and the Story detail shares the Stories lifetime). Keeping them together
- * is what lets delivery reuse Coverage's delivered-Session rule from `./delivered-sessions.ts`
- * rather than restate it.
+ * **These two functions sit in one module, against the one-function-per-surface grain**, because
+ * they are not two internal screens — they are one external contract with two payloads split by
+ * lifetime (ADR-0008's endpoint contract: scope changes ~never, delivery accrues weekly).
  *
- * **Photographs leave here as storage paths, not URLs.** Turning a `storage_path` into a full public
- * URL needs `SUPABASE_URL`, which is `@sugt/internal`'s environment and not this package's — so the
- * route handler does it at the edge, exactly as `apps/internal/.../cerita` pages already do. The
- * `version` integer each payload carries is stamped there too, for the same reason: it is a fact
+ * The `version` integer each payload carries is stamped in `@sugt/internal`, not here: it is a fact
  * about the wire contract, not about the database.
  */
 
@@ -81,63 +72,6 @@ export type DeliveryData = {
   deliveredTotal: number;
   perCluster: ClusterDelivery[];
 };
-
-/**
- * A row in the public Stories list. **It has no `body` field**, so "the list carries no bodies" is
- * structural rather than a rule the route has to remember to strip — the same move
- * `story-photo-url.ts` makes. `excerpt` is a plain-text lead derived from the body here, so the body
- * itself never leaves this function.
- */
-export type StoryListItem = {
-  slug: string;
-  title: string;
-  kind: StoryKind;
-  stream: Stream | null;
-  /** The cover's storage path, or `null` for a Story with no cover. The route turns it into a URL. */
-  coverPhotoPath: string | null;
-  excerpt: string;
-};
-
-/** One photograph in a Story's gallery, as a storage path the route turns into a URL. */
-export type StoryGalleryPhoto = {
-  storagePath: string;
-  caption: string | null;
-};
-
-/** One published Story with its body and ordered gallery — the detail payload's data. */
-export type StoryDetailData = {
-  slug: string;
-  title: string;
-  kind: StoryKind;
-  stream: Stream | null;
-  body: string;
-  /** The cover's storage path, or `null`. Carried so the detail page can feature it; the gallery still lists every photograph. */
-  coverPhotoPath: string | null;
-  gallery: StoryGalleryPhoto[];
-};
-
-/** How long an excerpt runs before it is cut at a word boundary and given an ellipsis. */
-const EXCERPT_MAX = 200;
-
-/**
- * A plain-text lead from a Story's Markdown body. Not a rendering and not reversible: it strips the
- * commonest Markdown so a heading's `#` or a link's URL does not surface in a one-line teaser, then
- * cuts to `EXCERPT_MAX` at the last whole word. The public list shows it under the title; the body
- * travels only on the detail route.
- */
-function excerptOf(body: string): string {
-  const text = body
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/!\[[^\]]*]\([^)]*\)/g, " ")
-    .replace(/\[([^\]]*)]\([^)]*\)/g, "$1")
-    .replace(/[#>*_`~]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (text.length <= EXCERPT_MAX) return text;
-  const cut = text.slice(0, EXCERPT_MAX);
-  const lastSpace = cut.lastIndexOf(" ");
-  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
-}
 
 /**
  * The scope payload: the four Clusters, and all forty-seven Schools with province and Cluster. Two
@@ -199,63 +133,4 @@ export async function delivery(_caller: ServiceCaller): Promise<DeliveryData> {
 
   const deliveredTotal = perCluster.reduce((sum, row) => sum + row.delivered, 0);
   return { deliveredTotal, perCluster };
-}
-
-/**
- * The Stories list: every **published** Story, newest first, with its cover path and an excerpt but
- * no body. A draft — `published_at` NULL — never appears, which is what a withdrawal (clearing
- * `published_at`) removes it from.
- */
-export async function publishedStories(_caller: ServiceCaller): Promise<StoryListItem[]> {
-  const cover = alias(storyPhoto, "cover");
-  const rows = await db
-    .select({
-      slug: story.slug,
-      title: story.title,
-      kind: story.kind,
-      stream: story.stream,
-      coverPhotoPath: cover.storagePath,
-      body: story.body,
-    })
-    .from(story)
-    .leftJoin(cover, eq(cover.id, story.coverPhotoId))
-    .where(isNotNull(story.publishedAt))
-    .orderBy(desc(story.publishedAt), asc(story.id));
-
-  return rows.map(({ body, ...row }) => ({ ...row, excerpt: excerptOf(body) }));
-}
-
-/**
- * One published Story by slug: its body and its gallery, ordered the way the editor and schema fix
- * it — by `uploaded_at`, tie-broken by `id`. `null` when the slug names no Story or names a draft,
- * which the route turns into a 404 so a withdrawn Story stops resolving.
- */
-export async function publishedStory(
-  _caller: ServiceCaller,
-  slug: string,
-): Promise<StoryDetailData | null> {
-  const cover = alias(storyPhoto, "cover");
-  const [row] = await db
-    .select({
-      id: story.id,
-      slug: story.slug,
-      title: story.title,
-      kind: story.kind,
-      stream: story.stream,
-      body: story.body,
-      coverPhotoPath: cover.storagePath,
-    })
-    .from(story)
-    .leftJoin(cover, eq(cover.id, story.coverPhotoId))
-    .where(and(eq(story.slug, slug), isNotNull(story.publishedAt)));
-  if (!row) return null;
-
-  const gallery = await db
-    .select({ storagePath: storyPhoto.storagePath, caption: storyPhoto.caption })
-    .from(storyPhoto)
-    .where(eq(storyPhoto.storyId, row.id))
-    .orderBy(asc(storyPhoto.uploadedAt), asc(storyPhoto.id));
-
-  const { id: _id, ...detail } = row;
-  return { ...detail, gallery };
 }

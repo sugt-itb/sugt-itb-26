@@ -9,8 +9,8 @@ import { describe, expect, it } from "vitest";
  * so a line of code still naming it would fail only then, on a screen. Its client bundle and its
  * server code are both built from these sources, and so is the query layer it imports.
  *
- * Story photos stay in Supabase (`public-media`), so the check is on the bucket's name, not on
- * Supabase Storage as a whole.
+ * Since #614 the app opens no Supabase Storage bucket at all: Supabase is its database only. The
+ * second case holds that wider rule, so no other bucket comes back unnoticed.
  */
 
 const SOURCES = [
@@ -38,12 +38,12 @@ describe("the receipts bucket", () => {
     expect(naming).toEqual([]);
   });
 
-  it("leaves Story photos the only Storage bucket the app opens", async () => {
+  it("is not the only one gone: the app opens no Storage bucket", async () => {
     const opened = [];
     for (const file of await sourceFiles(SOURCES[0]!)) {
       const text = await readFile(file, "utf8");
       if (/\.storage\s*\.from\(/.test(text)) opened.push(path.basename(file));
     }
-    expect(opened).toEqual(["story-media.ts"]);
+    expect(opened).toEqual([]);
   });
 });

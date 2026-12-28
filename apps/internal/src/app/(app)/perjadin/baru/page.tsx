@@ -20,8 +20,8 @@ export const metadata: Metadata = { title: "Rencanakan Perjadin" };
  * `staffSurface` on the read, a Staff member without the Grant reaching this URL directly would be
  * shown the whole form and refused only on submit; with it they get a 403.
  *
- * The route sits under its list route as `/perjadin/baru`, beside `/sesi-daring/baru` and
- * matching the `/cerita/baru` house pattern (#308). The trip that results is read at `/perjadin` —
+ * The route sits under its list route as `/perjadin/baru`, as `/sesi-daring/baru`
+ * does: the house pattern (#308). The trip that results is read at `/perjadin` —
  * the same prefix, but a different thing: one is the act, the other the record.
  */
 export default async function Page() {

@@ -12,7 +12,7 @@ import type { Grant, Role } from "@sugt/domain";
  * | Caller                   | Is                                                      | May read                        | May write                   |
  * | ------------------------ | ------------------------------------------------------- | ------------------------------- | --------------------------- |
  * | `Person`                 | somebody signed in whose `person` row is still `active` | delivery; money only if Staff   | their own records           |
- * | `ServiceCaller`          | `@sugt/public`, holding `AGGREGATES_SECRET`             | the four aggregate payloads     | nothing                     |
+ * | `ServiceCaller`          | `@sugt/public`, holding `AGGREGATES_SECRET`             | the two aggregate payloads      | nothing                     |
  * | `UnifiedDashboardCaller` | the company's Unified Dashboard, with a verified JWT    | the Programme summary; no money | nothing                     |
  * | `ParticipantToken`       | a live Session feedback token                           | nothing                         | `participant_feedback` only |
  * | `PerjadinToken`          | a live Perjadin feedback token                          | nothing                         | `perjadin_evaluation` only  |
@@ -71,7 +71,7 @@ export type Person = {
  * choke point needs a sibling for 'no Person at all, but a valid secret'"*. It does,
  * and **the sibling is a type rather than a second guard**.
  *
- * The four aggregates queries are [#37](https://github.com/mafiefa02/sugt/issues/37)'s
+ * The aggregates queries are [#37](https://github.com/mafiefa02/sugt/issues/37)'s
  * work. The type is declared here because the union is one decision and splitting it
  * across three tickets is how the arms drift apart.
  */
