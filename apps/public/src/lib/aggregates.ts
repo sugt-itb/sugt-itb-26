@@ -1,19 +1,13 @@
-import type {
-  DeliveryPayload,
-  ScopePayload,
-  StoriesPayload,
-  StoryPayload,
-} from "-/lib/aggregates-types";
+import type { DeliveryPayload, ScopePayload } from "-/lib/aggregates-types";
 import { requireEnv } from "-/lib/env";
 
 /**
- * **Reading the four aggregates endpoints, the one way `@sugt/public` touches data.**
+ * **Reading the two aggregates endpoints, the one way `@sugt/public` touches data.**
  *
  * The caching model is [ADR-0014](../../../../docs/adr/0014-the-public-site-uses-the-pre-cache-components-caching-model.md)'s:
  * route-segment `revalidate` plus the fetch Data Cache, with `cacheComponents` left unset. Each
- * payload carries its own lifetime here through `next.revalidate`, so the fastest-moving payload does
- * not drag the others — scope changes almost never, delivery accrues weekly, Stories when someone
- * writes one.
+ * payload carries its own lifetime here through `next.revalidate`, so the faster-moving payload does
+ * not drag the other — scope changes almost never, delivery accrues weekly.
  *
  * **Two obligations of that ADR are code in this file, not configuration:**
  *
@@ -30,7 +24,7 @@ import { requireEnv } from "-/lib/env";
  * `const` at the top of the file is evaluated during `next build`, where the variable need not be set.
  */
 
-/** Data Cache lifetimes, in seconds. Scope a day; delivery an hour; Stories an hour as a backstop behind on-demand revalidation. */
+/** Data Cache lifetimes, in seconds. Scope a day; delivery an hour. */
 const ONE_DAY = 86_400;
 const ONE_HOUR = 3_600;
 
@@ -38,7 +32,7 @@ const ONE_HOUR = 3_600;
  * The version each payload is expected to carry. Hardcoded, not imported: the producer holds its own
  * copy, and the two differing after one app deploys first is the state the check exists to catch.
  */
-const EXPECTED_VERSION = { scope: 1, delivery: 1, stories: 1, story: 1 } as const;
+const EXPECTED_VERSION = { scope: 1, delivery: 1 } as const;
 
 function aggregatesUrl(path: string): string {
   return `${requireEnv("INTERNAL_APP_URL")}${path}`;
@@ -88,39 +82,4 @@ export function getDelivery(): Promise<DeliveryPayload> {
     ONE_HOUR,
     EXPECTED_VERSION.delivery,
   );
-}
-
-/** The Stories list: every published Story, newest first, bodies excluded. Cached an hour. */
-export function getStories(): Promise<StoriesPayload> {
-  return fetchPayload<StoriesPayload>(
-    "/api/aggregates/stories",
-    ONE_HOUR,
-    EXPECTED_VERSION.stories,
-  );
-}
-
-/**
- * One published Story by slug, or `null` when the slug names none — a draft, a withdrawal, or a stale
- * link. **A 404 is `null`, not a thrown build failure**: an absent Story is an expected state the page
- * turns into a 404, unlike a down origin, which must still fail the build. Every other non-2xx throws,
- * and an unknown version throws, exactly as the list endpoints do.
- */
-export async function getStory(slug: string): Promise<StoryPayload | null> {
-  const response = await fetch(aggregatesUrl(`/api/aggregates/stories/${slug}`), {
-    headers: authorization(),
-    next: { revalidate: ONE_HOUR },
-  });
-  if (response.status === 404) return null;
-  if (!response.ok) {
-    throw new Error(
-      `Aggregates story ${slug} responded ${response.status}. The internal app is down or refused the secret.`,
-    );
-  }
-  const payload = (await response.json()) as StoryPayload;
-  if (payload.version !== EXPECTED_VERSION.story) {
-    throw new Error(
-      `Aggregates story ${slug} sent version ${payload.version}, but this build expects ${EXPECTED_VERSION.story}.`,
-    );
-  }
-  return payload;
 }

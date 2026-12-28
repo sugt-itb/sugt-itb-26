@@ -421,9 +421,6 @@ importers:
       '@sugt/domain':
         specifier: workspace:*
         version: link:../../packages/domain
-      '@sugt/story-format':
-        specifier: workspace:*
-        version: link:../../packages/story-format
       '@sugt/ui':
         specifier: workspace:*
         version: link:../../packages/ui

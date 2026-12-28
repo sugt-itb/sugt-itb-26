@@ -23,3 +23,10 @@ That is already a meaningful ask of unincentivised authors, which is the argumen
 - "Has this School had all its Sessions?" is answerable. "Is this School finished?" is not, and the tool should not imply otherwise.
 - Final Projects reach the public as curated showcase pieces authored by Staff (see [ADR-0008](./0008-public-narrative-is-authored-in-the-internal-app.md)), never as records rolled up from the internal system.
 - Project Team and Final Project remain in the glossary. They are real parts of the domain and appear in published content; they are simply not things this tool stores.
+
+## Amendment (2026-12-28): Final Projects no longer reach the public
+
+The curated showcase pieces are gone with the Story they were a kind of
+([ADR-0067](./0067-stories-are-no-longer-written-or-published.md), [#613](https://github.com/sugt-itb/sugt-itb-26/issues/613)). Final
+Projects are still not tracked, and Project Team and Final Project stay in the glossary as parts of the
+domain.
