@@ -62,20 +62,18 @@ further — caches do not survive one — and it is a measured property of one c
 than a setting, which is why it has an ADR of its own:
 [ADR-0014](./adr/0014-the-public-site-uses-the-pre-cache-components-caching-model.md).
 
-**There is a search page, and it queries nothing.** Schools, Clusters and Story titles are
-already on the page in the payloads the site fetched; searching them is a filter in the browser.
-Forty-seven Schools and four Clusters is a browsable set, and a search box that reaches the
-database would be the one hole in an app that deliberately holds no credentials. Story bodies
-are not searched — that would mean shipping every Story's full text to every visitor.
+**There is a search page, and it queries nothing.** Schools and Clusters are already on the page
+in the scope payload the site fetched; searching them is a filter in the browser. Forty-seven
+Schools and four Clusters is a browsable set, and a search box that reaches the database would be
+the one hole in an app that deliberately holds no credentials.
 
-**Narrative is authored for publication, never harvested.** A **Story** is written
-deliberately by Staff, in the internal tool. Class Records, Session Records and Perjadin
-Reports never reach a public page — not filtered, not flagged, not summarised. An internal
-record is only worth keeping if its author is certain it will never be public.
+**The site carries no narrative.** Stories are no longer written or published, Final Project
+pieces included ([ADR-0067](./adr/0067-stories-are-no-longer-written-or-published.md)). Class
+Records, Session Records and Perjadin Reports never reach a public page — not filtered, not
+flagged, not summarised. An internal record is only worth keeping if its author is certain it
+will never be public.
 
-Content is in Indonesian. Published material may name Schools and show students and
-their work; the Programme's enrolment terms cover media consent, so nothing needs
-building around permissions.
+Content is in Indonesian.
 
 ---
 
@@ -1668,8 +1666,7 @@ Absences look like oversights unless they are written down. These are decisions.
   delivered Sessions plus pretest and posttest units out of ten, and nothing else. The public
   site still counts delivered Sessions out of eight.
 - **No Project Teams and no Final Projects.** Several hundred exist across the Programme;
-  none are tracked. They reach the public as curated Stories, never as records — a piece
-  written about one is not a record of it.
+  none are tracked, and none reach the public site.
 - **No approvals.** No approver role, no queue, no submitted/returned/approved states, no
   Perjadin lifecycle. Nothing in this tool waits on a decision by somebody else, and the two
   roles are the only two. An early design drew the whole apparatus and it is not being built.

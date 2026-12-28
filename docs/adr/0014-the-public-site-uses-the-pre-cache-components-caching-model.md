@@ -80,3 +80,9 @@ A measurement of one version. `docs/research/next16-caching.md` records the meth
 observed output, and opens with a banner saying so. **Re-run it before upgrading Next**, and
 especially before enabling `cacheComponents` for any reason — the crawler behaviour is
 undocumented in both 16.2.12 and 16.3, which means nothing obliges it to stay as it is.
+
+## Amendment (2026-12-28): two payloads, not three
+
+The Stories payload is gone ([ADR-0067](./0067-stories-are-no-longer-written-or-published.md),
+[#613](https://github.com/sugt-itb/sugt-itb-26/issues/613)). Scope and delivery remain, each with its own
+lifetime, and the caching model and the obligation to throw are unchanged.
