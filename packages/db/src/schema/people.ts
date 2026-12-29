@@ -27,16 +27,16 @@ import {
  *
  * `unique (id, role)` looks pointless beside a primary key on `id`. It is not — it
  * is the target of the composite foreign keys elsewhere in this schema, and it is
- * what lets "the PIC is Staff", "only Staff file Session Records" and "only Staff
- * author a Story" be declarative constraints instead of triggers. **Do not drop it.**
+ * what lets "the PIC is Staff" and "only Staff file Session Records" be declarative
+ * constraints instead of triggers. **Do not drop it.**
  *
  * **A Person is now Staff OR Pimpinan** (#179). T3 (#153) had left `'Staff'` the only role
  * once `session_teacher` was dropped and the `Teaching Team` role retired; `person_role_check`
  * now widens to `role in ('Staff', 'Pimpinan')` to admit a second signed-in, read-only principal.
  * **Only that one CHECK widens.** The composite FKs that remain are the PIC-is-Staff family —
- * `group_member`, `perjadin.pic`, `session_record` and `story` — and each
+ * `group_member`, `perjadin.pic` and `session_record` — and each
  * still pins `role = 'Staff'`, so the widened role can never satisfy one: a Pimpinan is kept out of
- * every working position (Group member, PIC, Session-Record filer, Story author) by exactly those
+ * every working position (Group member, PIC, Session-Record filer) by exactly those
  * untouched composite keys, which is what makes the role record-only (ADR-0025). `class_record`'s
  * composite FK still pins `'Teaching Team'` in the DDL, but that table is now dead (its FK is
  * unsatisfiable, Class Records deferred both modes), so nothing satisfies it.
