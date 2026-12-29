@@ -17,7 +17,7 @@ import {
  * **Pimpinan is record-only, and the database is what makes it so** (#179).
  *
  * The role widened `person_role_check` and nothing else: every composite `(id, role)` foreign key
- * elsewhere in the schema still pins `role = 'Staff'`, so a Pimpinan can be *invited* but can never
+ * behind a working position still pins `role = 'Staff'`, so a Pimpinan can be *invited* but can never
  * occupy a working position — Group member, Perjadin PIC or Session-Record filer. This
  * suite runs against real Postgres, so those constraints actually fire: it proves the widened CHECK
  * admits a Pimpinan, then that the untouched composite keys refuse one wherever a role is denormalised.

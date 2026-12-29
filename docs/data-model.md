@@ -75,12 +75,12 @@ the two is visible by reading them side by side. A new fixed set belongs in both
 neither.
 
 A column CHECKed against a **whole** set is read back as that set's type rather than as
-`string`. A column CHECKed against a **single member** of one — `perjadin.pic_role`
-and the two `filed_by_role` columns — now carries that member as a
-literal type too: [#52](https://github.com/mafiefa02/sugt/issues/52) settled it, so each reads
-back as `"Staff"` — or `"Teaching Team"` on the now-dead `class_record.filed_by_role` — via
-`$type<"Staff">()` rather than `string`. (`session_teacher.person_role` was one of these until T3
-dropped the table, [#153](https://github.com/mafiefa02/sugt/issues/153).) Neither is DDL, and the
+`string`. Four columns CHECKed against a **single member** of one — `perjadin.pic_role`,
+`session_pimpinan.role` and the `filed_by_role` of `session_record` and `class_record` — carry that
+member as a literal type too: [#52](https://github.com/mafiefa02/sugt/issues/52) settled it, so each
+reads back as `"Staff"` — `"Pimpinan"` on `session_pimpinan.role`, `"Teaching Team"` on the now-dead
+`class_record.filed_by_role` — rather than `string`. (`group_member.role` and
+`session_footage.uploaded_by_role` are CHECKed to `'Staff'` alone but typed `Role` and `string`.) Neither is DDL, and the
 header of `packages/db/src/schema/index.ts` carries the reasoning.
 
 The four Aspect lists are the exception — `CLASS_RECORD_ASPECTS`, `SESSION_RECORD_ASPECTS`,

@@ -23,7 +23,7 @@
  * `packages/db` already depends on the package and `src/queries/` imports it freely, so
  * the arrow is one that exists — this only extends it to the layer under the queries.
  *
- * **Four more carry a single literal, not a set.** `perjadin.pic_role`,
+ * **Four more are typed as a single literal, not a set.** `perjadin.pic_role`,
  * `session_pimpinan.role` and the `filed_by_role` of `session_record` and `class_record` are each
  * CHECKed against **one** value — `'Staff'`, `'Pimpinan'` on `session_pimpinan.role`, or
  * `'Teaching Team'` on the now-dead `class_record.filed_by_role` — so each reads back as
@@ -31,7 +31,8 @@
  * foreign key into `person (id, role)` rests on. These need no `@sugt/domain` import: a single
  * value has no name in the vocabulary, so it is written out here exactly as the CHECK spells
  * it. As with the set columns, `$type<>()` comes before `.default()` so the default is checked
- * against it too.
+ * against it too. (`group_member.role` and `session_footage.uploaded_by_role` are CHECKed to
+ * `'Staff'` alone as well, but read back as `Role` and `string`.)
  *
  * **`drive.ts` declares its own two sets** — `DriveConnectionStatus` and `DriveFolderProblem` —
  * beside the table rather than in `@sugt/domain`. They describe the Drive connection, which is

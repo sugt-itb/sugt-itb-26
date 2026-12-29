@@ -10,8 +10,8 @@ import {
 
 /**
  * **Migration 0063 drops `story` and `story_photo`** (#616, ADR-0067). The two reference each other,
- * so the seed is the case a careless drop order would refuse: a Story with two photographs, one of
- * them its cover. Every foreign key is satisfied, and the author and the School outlive the Story.
+ * so neither drops without CASCADE. The seed is a Story with two photographs, one of them its cover,
+ * to show that CASCADE takes only the two tables: the author and the School outlive the Story.
  */
 
 const scratch = scratchDatabaseThrough("0062_keuangan_lpj_workbook");
