@@ -7,7 +7,7 @@ This assumes the vocabulary in [`CONTEXT.md`](../CONTEXT.md) and the surfaces in
 [ADR-0005](./adr/0005-postgres-for-the-invariants-not-the-scale.md) and
 [ADR-0011](./adr/0011-supabase-and-better-auth.md).
 
-Postgres and object storage are Supabase; both apps deploy to Vercel.
+Postgres is Supabase; both apps deploy to Vercel.
 
 Every SQL block below was applied to a real Postgres, seeded with the actual forty-seven Schools
 from `packages/db/seed/reference-data.sql`, and then attacked with the case each constraint is
@@ -58,7 +58,7 @@ list below exists so nobody later "completes" the schema by adding the rest.
 | GTK Class, MS Class, Student Class                           | The three values of `class_kind`.                                                                                                                                                             |
 | Perjadin Report                                              | Not a table. It is the acquittal state on `perjadin` — see [Money](#money).                                                                                                                   |
 | Participant                                                  | Not a table. Nobody enrols Participants; one exists in the records only as a name they typed on their own feedback.                                                                           |
-| Project Team, Final Project                                  | Not stored at all. [ADR-0009](./adr/0009-the-tool-tracks-delivery-not-outcomes.md) is explicit; they reach the public as curated pieces, never as records.                                    |
+| Project Team, Final Project                                  | Not stored at all. [ADR-0009](./adr/0009-the-tool-tracks-delivery-not-outcomes.md) is explicit.                                                                                               |
 | Advance                                                      | Not stored (ADR-0051). Its column was dropped in migration 0050 (#465).                                                                                                                       |
 | Uang Perjalanan Terpakai                                     | Not a column. The sum of a Perjadin's transactions, all categories, derived on every read.                                                                                                    |
 | A trip's Pimpinan                                            | Not a table. Everyone in `session_pimpinan` on one of the trip's non-cancelled Sessions, derived on every read (ADR-0056).                                                                    |
@@ -2109,6 +2109,10 @@ the setter.
 
 ## Stories
 
+**Nothing reads or writes these tables any more**
+([ADR-0067](./adr/0067-stories-are-no-longer-written-or-published.md)), except the check that locks
+the Role of a Person who once wrote a Story.
+
 The public narrative, authored in the internal app by Staff and read by `@sugt/public`
 through the published-Stories routes. Decided, not yet written as Drizzle — the shape below
 is the contract, and it is the largest thing on the critical path now that
@@ -2260,8 +2264,8 @@ A Story's photographs are public by intent, which is the whole difference from a
 
 ## Object storage
 
-**Receipts and Perjadin Documents are not in Supabase Storage.** Receipts live in the company's
-Google Drive
+**The app uses no Supabase Storage bucket.** Every file it keeps is in the company's Google Drive.
+Receipts are there
 ([ADR-0040](./adr/0040-transaction-evidence-is-stored-in-the-company-google-drive.md)): a line's own
 "Unggah bukti" uploads there, and the database holds each file's
 Drive id ([Money](#money)). Perjadin Documents are beside them, under `Dokumen/`
@@ -2281,12 +2285,6 @@ The Drive side is the connection below and the `drive_*` columns. Every
 upload is at most **50 MB** per file (`MAX_UPLOAD_BYTES`, ADR-0040 as amended by #394), checked as
 the declared size when the upload session opens and again on the size Drive reports back.
 
-One bucket:
-
-| Bucket         | Visibility | Holds                                                        |
-| -------------- | ---------- | ------------------------------------------------------------ |
-| `public-media` | Public     | Published Story photographs. Keys: `story/{story_id}/{uuid}` |
-
 **A receipt is reached by a public link, and that is the decision, not a leak.** The external
 audit needs a spreadsheet with an "anyone with the link can view" link per transaction, so each
 transaction's folder in Drive is shared that way (ADR-0040), and the acquittal links straight to
@@ -2294,31 +2292,15 @@ it and to each file. The app renders and signs nothing. What stays private is ev
 transaction folder: the root, `_staging` and each Perjadin's folder. **A Perjadin Document is shared
 file by file**, so all of `Dokumen/`'s folders stay private (ADR-0042).
 
-**Historical: the `receipts` bucket.** Until #379 a second, private bucket held receipts, under
+**Historical: the `receipts` bucket.** Until #379 a private bucket held receipts, under
 opaque `{uuid}` keys, read through short-lived URLs the app signed after checking Staff. A key
 spelled nothing out because a signed URL carries its object path inside its JWT. Those receipts
 were moved to Drive (#377, #378) and the bucket is deleted by hand (#380).
-
-**`public-media` is needed at provisioning time, not at some later one.** This row read
-_"Published photographs (a later release)"_ until
-[ADR-0008](./adr/0008-public-narrative-is-authored-in-the-internal-app.md)'s second amendment put
-Story authoring in the first iteration. The public site launches with real Stories in the
-database, so the bucket has to exist before the first Story can be written — it is part of the
-launch gate, not a follow-up.
 
 Participant Feedback uploads nothing, and should not start. A file upload on an
 unauthenticated route is a different risk from a text field on one. A Feedback Import (#582) is a
 signed-in Perjadin Editor's or Administrator's upload, and it stores no file: the `.xlsx` is parsed
 into rows and only its name and SHA-256 are kept.
-
-This is [ADR-0001](./adr/0001-public-site-reads-aggregates-only.md) held at the storage layer,
-the same way the package split holds it in code: a bucket boundary is not a policy anyone can
-get wrong.
-
-Because sign-in is Better Auth rather than Supabase Auth, storage policies cannot see who is
-asking. A Story photograph is therefore uploaded through a signed upload URL the internal app
-mints **after** it has checked the caller is Staff, with the service-role key, which stays on the
-server.
 
 ### The company Google Drive connection
 
@@ -2466,24 +2448,21 @@ Connection strings, both IPv4:
 consuming task's `env` or it is invisible at build time. Nothing reads env today, so this is
 the first entry.
 
-**The aggregates endpoints add four more, and the same trap applies to all of them.** The
+**The aggregates endpoints add two more, and the same trap applies to both.** The
 public app's build now fetches — and fails the deploy when it cannot — so a variable missing
 from a task's `env` surfaces as an undefined secret at build time, one layer removed from
 the cause:
 
-| Variable            | Read by          | Declared on    |
-| ------------------- | ---------------- | -------------- |
-| `INTERNAL_APP_URL`  | `@sugt/public`   | `build`, `dev` |
-| `AGGREGATES_SECRET` | both apps        | `build`, `dev` |
-| `PUBLIC_APP_URL`    | `@sugt/internal` | `build`, `dev` |
-| `REVALIDATE_SECRET` | both apps        | `build`, `dev` |
+| Variable            | Read by        | Declared on    |
+| ------------------- | -------------- | -------------- |
+| `INTERNAL_APP_URL`  | `@sugt/public` | `build`, `dev` |
+| `AGGREGATES_SECRET` | both apps      | `build`, `dev` |
 
-The first pair is `@sugt/public` calling in; the second is `@sugt/internal` calling back to
-revalidate after a Story is published or withdrawn. Both secrets are shared between the two
-apps, so each is declared in both — a value present on one side and missing on the other
-fails at request time rather than build time, which is the harder failure to read.
+Both are `@sugt/public` calling in. The secret is shared between the two apps, so it is declared in
+both — a value present on one side and missing on the other fails at request time rather than build
+time, which is the harder failure to read.
 
-None is `NEXT_PUBLIC_*`, and none may become one. A secret in the client bundle is a secret
+Neither is `NEXT_PUBLIC_*`, and neither may become one. A secret in the client bundle is a secret
 anyone can read, and `AGGREGATES_SECRET` is the only thing making the endpoints
 non-browser-reachable.
 
@@ -2670,7 +2649,7 @@ type rather than one type with optional fields:
 | Caller                   | Is                                                      | May read                        | May write                                                                                                                                                                     |
 | ------------------------ | ------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Person`                 | somebody signed in whose `person` row is still `active` | delivery and money              | their own records; money only if Staff; `participant_feedback` and `participant_feedback_import` through a Feedback Import, only as a Perjadin Editor or Administrator (#582) |
-| `ServiceCaller`          | `@sugt/public`, holding `AGGREGATES_SECRET`             | the four aggregate payloads     | nothing                                                                                                                                                                       |
+| `ServiceCaller`          | `@sugt/public`, holding `AGGREGATES_SECRET`             | the two aggregate payloads      | nothing                                                                                                                                                                       |
 | `UnifiedDashboardCaller` | the company's Unified Dashboard, with a verified JWT    | the Programme summary; no money | nothing                                                                                                                                                                       |
 | `ParticipantToken`       | a live Session feedback token                           | nothing                         | `participant_feedback` only                                                                                                                                                   |
 | `PerjadinToken`          | a live Perjadin feedback token                          | nothing                         | `perjadin_evaluation` only                                                                                                                                                    |
@@ -2813,9 +2792,8 @@ cascade and the deferred PIC foreign key resolve against each other rather than 
 - **The founding-Staff seed.** A separate artefact from `reference-data.sql`, holding the
   rows that break the sign-in bootstrap and nothing else. See
   [ADR-0013](./adr/0013-people-are-added-in-the-tool-and-their-role-is-write-once.md).
-- **The aggregates endpoints.** Four routes on `@sugt/internal` across three lifetimes — scope,
-  delivery, the published-Stories list and Story detail — read server-side by `@sugt/public`
-  with a shared secret, cached per
+- **The aggregates endpoints.** Two routes on `@sugt/internal`, each on its own lifetime — scope and
+  delivery — read server-side by `@sugt/public` with a shared secret, cached per
   [ADR-0014](./adr/0014-the-public-site-uses-the-pre-cache-components-caching-model.md) and
   versioned per [ADR-0008](./adr/0008-public-narrative-is-authored-in-the-internal-app.md).
   Whether the choke point needed a sibling is settled — it did, and it is a type; see

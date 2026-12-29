@@ -1,11 +1,10 @@
 /**
- * **Typography for a Story body**, applied from the page rather than the renderer.
+ * **Typography for running prose** — `/tentang`'s account of the Programme.
  *
- * `StoryBody` (`@sugt/story-format`) emits plain semantic elements with no classes, so it carries no
- * Tailwind surface to be scanned across the package boundary. This wrapper — which lives in the app
- * Tailwind *does* scan — styles those elements through child selectors. Only the elements the render
- * allowlist can produce are targeted (`h2`–`h4`, `p`, `ul`/`ol`/`li`, `blockquote`, `a`, `hr`); an
- * `h1` is left at the browser default because `story.title` is already the page's H1.
+ * The page writes plain semantic elements with no classes, and this wrapper styles them through child
+ * selectors. `/tentang` has only paragraphs today; headings, lists, quotes, links and rules are styled
+ * for when it wants one. An `h1` is left alone because the page's own title, outside this wrapper, is
+ * its H1.
  */
 function Prose({ children }: { children: React.ReactNode }) {
   return (

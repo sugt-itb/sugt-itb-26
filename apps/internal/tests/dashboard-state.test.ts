@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 /**
  * **The pure Dashboard (`/`) logic, tested with no database and no DOM.**
  *
- * Like `theme-cycle.test.ts` and `toolbar-state.test.ts`, this file touches neither Postgres nor a
+ * Like `theme-cycle.test.ts`, this file touches neither Postgres nor a
  * browser — it asserts on the warning reducer (a pure `(state, id) → state`). That moving part is
  * extracted into `dashboard-state.ts` precisely so it can be checked here. It sits with the rest of the suite only because `pnpm --filter @sugt/internal test` is one
  * Vitest project today; whoever later splits the pure tests off can lift it out untouched.

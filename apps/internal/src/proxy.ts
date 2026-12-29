@@ -53,7 +53,7 @@ export function proxy(request: NextRequest) {
  *   - `/ep/**` — the Perjadin Evaluation handler (ADR-0024). The same hole as `/f/**`,
  *     one form over: reached by a **token** in the URL, by a Narasumber,
  *     Pendamping or Pimpinan who need not sign in and self-declare who they are.
- *   - `/api/aggregates/**` — the four routes the public site reads. They authenticate
+ *   - `/api/aggregates/**` — the two routes the public site reads. They authenticate
  *     with a **shared secret** in a header, not a session.
  *   - `/api/unified-dashboard/**` — the summary the company's Unified Dashboard reads
  *     (ADR-0057). It authenticates with a **short-lived JWT** in a header, not a session,

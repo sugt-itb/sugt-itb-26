@@ -53,15 +53,9 @@ export default defineConfig({
       MICROSOFT_TENANT_ID: "00000000-0000-0000-0000-0000000017b0",
       MICROSOFT_OAUTH_REDIRECT_URL: "http://localhost:3001/api/auth/callback/microsoft",
       /**
-       * The aggregates routes build public photo URLs from `SUPABASE_URL` and check the bearer
-       * against `AGGREGATES_SECRET`; the revalidation call posts to `PUBLIC_APP_URL` with
-       * `REVALIDATE_SECRET`. Values, not secrets — the fetch to `PUBLIC_APP_URL` is stubbed at the
-       * network boundary the same way Google's token endpoint is.
+       * The aggregates routes check the bearer against `AGGREGATES_SECRET`. A value, not a secret.
        */
-      SUPABASE_URL: "https://test-project.supabase.co",
       AGGREGATES_SECRET: "test-aggregates-secret",
-      REVALIDATE_SECRET: "test-revalidate-secret",
-      PUBLIC_APP_URL: "http://localhost:3000",
       /**
        * The company Google Drive connection (#372). Values, not secrets: Google's token endpoint is
        * stubbed at the network boundary and Drive itself is the in-memory `fake-drive.ts`.

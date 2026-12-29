@@ -18,13 +18,6 @@ const FOOTER_COLUMNS = [
       { href: "/program", label: "Cakupan" },
       { href: "/cluster", label: "Cluster" },
       { href: "/tentang", label: "Tentang" },
-    ],
-  },
-  {
-    heading: "Cerita",
-    links: [
-      { href: "/cerita", label: "Cerita" },
-      { href: "/final-project", label: "Final Project" },
       { href: "/pencarian", label: "Pencarian" },
     ],
   },

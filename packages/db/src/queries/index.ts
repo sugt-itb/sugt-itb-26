@@ -66,38 +66,13 @@ export {
 } from "./activity-log";
 export {
   delivery,
-  publishedStories,
-  publishedStory,
   scope,
   type ClusterDelivery,
   type DeliveryData,
   type ScopeCluster,
   type ScopeData,
   type ScopeSchool,
-  type StoryDetailData,
-  type StoryGalleryPhoto,
-  type StoryListItem,
 } from "./aggregates";
-export {
-  addStoryPhotos,
-  ceritaIndex,
-  createStory,
-  deleteStoryPhoto,
-  publishStory,
-  setStoryCover,
-  storyForEditor,
-  storyPublicTargets,
-  updateStory,
-  withdrawStory,
-  type CeritaEntry,
-  type CreateStoryInput,
-  type NewStoryPhoto,
-  type PublishResult,
-  type StoryForEditor,
-  type StoryPhoto,
-  type StoryPublicTargets,
-  type UpdateStoryInput,
-} from "./cerita";
 export {
   DEFAULT_FEEDBACK_SORT,
   NO_FEEDBACK_FILTERS,

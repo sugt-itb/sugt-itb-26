@@ -108,7 +108,7 @@ export async function subClusterBoard(_caller: Person): Promise<ClusterWithSubCl
 }
 
 /**
- * A URL-safe slug from a Sub-Cluster's name, mirroring `cerita.ts`. Generated once at
+ * A URL-safe slug from a Sub-Cluster's name. Generated once at
  * creation and never re-derived — a rename does not move the slug, exactly as ADR-0016 notes:
  * the seed stays authoritative for the rows it names by slug, and a screen-created Sub-Cluster
  * carries a slug of its own that no seed collides with.

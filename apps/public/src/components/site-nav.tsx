@@ -15,14 +15,14 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 /**
- * The four public sections, in the order the header lists them. Pencarian and the
- * Story detail routes are reached from inside a page rather than from the header, and
- * each surface itself belongs to its own ticket — this names the destinations only.
+ * The three public sections, in the order the header lists them. Pencarian and the
+ * School pages are reached from the footer or from inside a page rather than from the
+ * header, and each surface itself belongs to its own ticket — this names the destinations
+ * only.
  */
 const SECTIONS = [
   { href: "/program", label: "Program" },
   { href: "/cluster", label: "Cluster" },
-  { href: "/cerita", label: "Cerita" },
   { href: "/tentang", label: "Tentang" },
 ] as const;
 
@@ -31,7 +31,7 @@ function isActive(pathname: string, href: string) {
 }
 
 /**
- * The header's navigation: four links on a wide viewport, the same four behind a menu
+ * The header's navigation: three links on a wide viewport, the same three behind a menu
  * on a phone. A client component because the active section is read from the URL.
  */
 function SiteNav() {
@@ -64,7 +64,7 @@ function SiteNav() {
             {section.label}
           </Link>
         ))}
-        {/* The handoff's header carries a "Portal Internal" button beside these four.
+        {/* The handoff's header carries a "Portal Internal" button beside these.
             It is left out rather than drawn dead: it points at the internal tool, which
             sits on its own domain, and that domain is issue #19's to hand over. It is a
             plain link to another origin when it arrives, not a route of this app. */}

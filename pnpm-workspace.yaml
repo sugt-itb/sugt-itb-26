@@ -13,9 +13,6 @@ packages:
 # on React versions is exactly what this prevents; depend on `catalog:` not a range.
 catalog:
   "@base-ui/react": ^1.7.0
-  "@milkdown/kit": 7.22.1
-  "@milkdown/react": 7.22.1
-  "@supabase/supabase-js": ^2.112.3
   "@tailwindcss/postcss": ^4
   "@types/node": ^20
   "@types/qrcode": ^1.5.5
@@ -42,10 +39,6 @@ catalog:
   qrcode: ^1.5.4
   react: 19.2.4
   react-dom: 19.2.4
-  # The public Story renderer (@sugt/story-format/story-body). v9's peer is react >=18, which
-  # 19.2.4 satisfies; it bundles the remark→hast pipeline so the render allowlist needs no
-  # separate unified stack.
-  react-markdown: ^9.1.0
   # The Feedback Import's `.xlsx` parser (#583, ADR-0065), declared in @sugt/internal only: a
   # maintained, read-only parser, read on the server. write-excel-file builds the test fixtures.
   read-excel-file: ^9.3.29
@@ -76,27 +69,3 @@ minimumReleaseAgeExclude:
   - "@better-auth/prisma-adapter@1.6.27"
   - "@better-auth/telemetry@1.6.27"
   - better-auth@1.6.27
-  - "@milkdown/components@7.22.1"
-  - "@milkdown/core@7.22.1"
-  - "@milkdown/crepe@7.22.1"
-  - "@milkdown/ctx@7.22.1"
-  - "@milkdown/exception@7.22.1"
-  - "@milkdown/kit@7.22.1"
-  - "@milkdown/plugin-block@7.22.1"
-  - "@milkdown/plugin-clipboard@7.22.1"
-  - "@milkdown/plugin-cursor@7.22.1"
-  - "@milkdown/plugin-diff@7.22.1"
-  - "@milkdown/plugin-history@7.22.1"
-  - "@milkdown/plugin-indent@7.22.1"
-  - "@milkdown/plugin-listener@7.22.1"
-  - "@milkdown/plugin-slash@7.22.1"
-  - "@milkdown/plugin-streaming@7.22.1"
-  - "@milkdown/plugin-tooltip@7.22.1"
-  - "@milkdown/plugin-trailing@7.22.1"
-  - "@milkdown/plugin-upload@7.22.1"
-  - "@milkdown/preset-commonmark@7.22.1"
-  - "@milkdown/preset-gfm@7.22.1"
-  - "@milkdown/prose@7.22.1"
-  - "@milkdown/react@7.22.1"
-  - "@milkdown/transformer@7.22.1"
-  - "@milkdown/utils@7.22.1"

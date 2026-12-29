@@ -1,5 +1,10 @@
 # Public narrative is authored in the internal app
 
+> **Superseded in part by [ADR-0067](./0067-stories-are-no-longer-written-or-published.md) (2026-12-28, [#613](https://github.com/sugt-itb/sugt-itb-26/issues/613)):** nothing
+> narrative is published any more. See
+> [the amendment at the end](#amendment-2026-12-28-stories-are-gone-the-figures-contract-stands) for what
+> still holds.
+
 Stories and photographs for the public site are written and uploaded by Staff inside the internal app. The public app fetches published items through the same endpoint it uses for aggregates, and holds no database credentials of its own.
 
 ## Why
@@ -70,3 +75,15 @@ The unit is a **Story** — `CONTEXT.md` has the term, added because three docum
 [ADR-0001](./0001-public-site-reads-aggregates-only.md) rules out internal records reaching public pages. Public narrative is a different kind of content: written deliberately for publication, by someone who knows it is public as they write it. Session Records and Perjadin Reports are filed after a trip on the understanding that they are not.
 
 The two now live in the same application, which makes it tempting to serve them through the same publishing path. Doing so would destroy the candour that makes internal records — Class Records especially — worth keeping. The separation is the point, not an accident of where the code sits.
+
+## Amendment (2026-12-28): Stories are gone, the figures contract stands
+
+Stories are no longer written or published ([ADR-0067](./0067-stories-are-no-longer-written-or-published.md),
+[#613](https://github.com/sugt-itb/sugt-itb-26/issues/613)). **Superseded:** authoring in the internal app,
+student identities in published content, the second amendment above, the Stories list and Story detail
+routes, and the refresh route that went the other way.
+
+**Still standing**, for the two routes left — scope and delivery, on two lifetimes: the server-side
+fetch with a shared secret, fixed sets never sent, a failed fetch never rendering zeros, and the
+`version` each payload carries. The first amendment stands too: the database is the single source of the
+scope figures.

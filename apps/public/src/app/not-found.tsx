@@ -6,7 +6,7 @@ import Link from "next/link";
  *
  * Rendered inside the shell (the root layout wraps every route, this one included), so the header and
  * footer stay. It reaches for the surfaces a lost visitor most likely wanted rather than dead-ending.
- * A withdrawn Story, a stale link or a mistyped slug all land here.
+ * A stale link and a mistyped slug both land here.
  */
 export default function NotFound() {
   return (
@@ -30,12 +30,6 @@ export default function NotFound() {
           className="text-foreground hover:underline"
         >
           Program
-        </Link>
-        <Link
-          href="/cerita"
-          className="text-foreground hover:underline"
-        >
-          Cerita
         </Link>
         <Link
           href="/pencarian"

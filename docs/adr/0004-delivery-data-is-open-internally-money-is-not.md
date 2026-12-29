@@ -30,3 +30,9 @@ Only Staff may publish content to the public site (see [ADR-0008](./0008-public-
 
 - Session Record authors write knowing colleagues will read them. That is intended — it is what makes them institutional memory — and is a different thing from publication, which [ADR-0001](./0001-public-site-reads-aggregates-only.md) rules out.
 - Two access rules to maintain rather than one.
+
+## Amendment (2026-12-28): nothing is published
+
+The Publishing section no longer applies: Stories are no longer written or published
+([ADR-0067](./0067-stories-are-no-longer-written-or-published.md), [#613](https://github.com/sugt-itb/sugt-itb-26/issues/613)), so there
+is no publishing right for Staff to hold. Reading and writing inside the tool are unchanged.

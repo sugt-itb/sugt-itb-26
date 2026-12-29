@@ -1,6 +1,6 @@
 /**
  * **The pure core of the Dashboard (`/`), with no React and no DOM**, so it is tested the way
- * `theme-cycle.ts` and `deriveToolbarState` are — by asserting on values, never by mounting a
+ * `theme-cycle.ts` is — by asserting on values, never by mounting a
  * component. The page's moving part is **the dismiss state machine**: a warning the operator sets
  * aside moves from `active` to the end of `ignored`, and `restoreWarning` moves it back the same way.
  * It is modelled as two immutable lists so each reducer over them is a pure `(state, id) → state`,

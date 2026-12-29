@@ -341,3 +341,9 @@ reconcile are unchanged.
 ## Amendment (2026-10-08): an `SPPD/` kind folder under `Dokumen/`
 
 The tree gains an `SPPD/` kind folder (#441), redrawn whole in [ADR-0042's amendment](./0042-perjadin-documents-are-stored-in-the-company-google-drive.md#amendment-2026-10-08-sppd-a-fourth-kind-one-per-school-per-perjadin).
+
+## Amendment (2026-12-28): no Story photos in Supabase
+
+"Story photos in the `public-media` bucket" no longer stays: Stories are gone
+([ADR-0067](./0067-stories-are-no-longer-written-or-published.md), [#614](https://github.com/sugt-itb/sugt-itb-26/issues/614)), so
+Supabase is the database only and the app opens no Storage bucket. Drive is unchanged.

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 /**
  * **The pure theme-cycle logic, tested with no database and no DOM.**
  *
- * Like `toolbar-state.test.ts`, this file touches neither Postgres nor a browser — it
+ * This file touches neither Postgres nor a browser — it
  * asserts on `nextTheme` / `themeToggleLabel`, both pure `string | undefined → string`
  * functions. It sits in the suite only because `pnpm --filter @sugt/internal test` is one
  * Vitest project today; whoever later splits the pure tests off can lift it out untouched.
