@@ -78,7 +78,7 @@ export const session = pgTable(
     // **No Stream (#342, ADR-0038).** An online Session lost its Stream in #284 (ADR-0034), and an
     // offline Session lost its in #342: the material taught in a Session is not specific to the STEM
     // or the Research stream but a combination of both, so a Session has no Stream to record. Stream
-    // survives as a Programme concept — on `group_member`, `assessment_completion` and `story` — just
+    // survives as a Programme concept — on `group_member` and `assessment_completion` — just
     // not on a Session.
     heldOn: date("held_on").notNull(),
     // A wall-clock start time local to the School, in the School's Time Zone. NOT NULL

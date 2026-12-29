@@ -17,13 +17,13 @@ import {
  * **Pimpinan is record-only, and the database is what makes it so** (#179).
  *
  * The role widened `person_role_check` and nothing else: every composite `(id, role)` foreign key
- * elsewhere in the schema still pins `role = 'Staff'`, so a Pimpinan can be *invited* but can never
- * occupy a working position — Group member, Perjadin PIC, Session-Record filer or Story author. This
+ * behind a working position still pins `role = 'Staff'`, so a Pimpinan can be *invited* but can never
+ * occupy a working position — Group member, Perjadin PIC or Session-Record filer. This
  * suite runs against real Postgres, so those constraints actually fire: it proves the widened CHECK
  * admits a Pimpinan, then that the untouched composite keys refuse one wherever a role is denormalised.
  *
- * All four working positions the ticket names are asserted below — `group_member`, `perjadin.pic`,
- * `session_record` (`filed_by_role`) and `story` (`written_by_role`). Each is pinned to `'Staff'` by
+ * All three working positions are asserted below — `group_member`, `perjadin.pic` and
+ * `session_record` (`filed_by_role`). Each is pinned to `'Staff'` by
  * the *same* composite `(person_id, role) → person(id, role)` foreign key, so each refuses a Pimpinan
  * for one reason: no `(pimpinan.id, 'Staff')` pair exists in `person`. Every other constraint on each
  * insert is satisfied first (a real Session, a real School, non-blank prose where a CHECK needs it),
@@ -133,36 +133,5 @@ describe("Pimpinan is record-only", () => {
     );
 
     expect(refusal).toBe("session_record_filed_by_staff");
-  });
-
-  it("refuses a Pimpinan as a Story author — story_written_by_staff pins Staff", async () => {
-    const pimpinan = await addPerson({
-      fullName: "Prof. Pimpinan",
-      email: "pimpinan@ditsama.itb.ac.id",
-      role: "Pimpinan",
-    });
-    await addProvince("JB", "Jawa Barat");
-    const cluster = await addCluster({ slug: "alpha", name: "Cluster Alpha" });
-    const school = await addSchool({
-      slug: "sman-8",
-      name: "SMAN 8",
-      clusterId: cluster.id,
-      provinceCode: "JB",
-    });
-
-    // `written_by_role` defaults 'Staff', so the composite (written_by_person_id, 'Staff') FK is the
-    // only unsatisfiable constraint — a Pimpinan has no (id, 'Staff') pair in `person`.
-    const refusal = await refusedBy(
-      db.insert(schema.story).values({
-        slug: "cerita-alpha",
-        schoolId: school.id,
-        title: "Cerita",
-        body: "Isi cerita.",
-        writtenByPersonId: pimpinan.id,
-        writtenByRole: "Staff",
-      }),
-    );
-
-    expect(refusal).toBe("story_written_by_staff");
   });
 });

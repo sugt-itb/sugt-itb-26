@@ -86,3 +86,10 @@ every money read until #180 lands.
   Neither is this Person role; unifying the former is deferred to #181. _Since done: #181 made the
   trip record real Pimpinan-Person rows, and #492 moved it onto the Sessions they attended
   ([ADR-0056](./0056-a-pimpinan-is-recorded-per-session.md)); `perjadin_pimpinan` is gone._
+
+## Amendment (2026-12-29): no Story author
+
+The `story` table is dropped ([ADR-0067](./0067-stories-are-no-longer-written-or-published.md),
+[#616](https://github.com/sugt-itb/sugt-itb-26/issues/616)), so it leaves the list of keys that pin
+`role = 'Staff'`, and "a Story author" leaves the positions a Pimpinan cannot hold. The invariant is
+unchanged for the rest.

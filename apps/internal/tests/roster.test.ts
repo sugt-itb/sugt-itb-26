@@ -14,10 +14,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   addCluster,
   addGrant,
+  addGroupMember,
   addPerjadin,
   addPerson as seedPerson,
   addProvince,
   addSchool,
+  addSession,
+  addSessionRecord,
   refusedBy,
   resetDatabase,
 } from "./support/fixtures";
@@ -26,9 +29,8 @@ import { signInAsPerson } from "./support/sign-in";
 /**
  * **Orang** — the roster and the invite list. The rules under test are the ones ADR-0013 draws:
  * revoking is one write, a duplicate active email is refused by the partial index, and `used` —
- * the write-once lock — is computed from all **six** composite foreign keys, the Story author
- * included. T3 (#153) dropped `session_teacher`, so its composite reference is gone and a Person
- * can no longer be `used` via one; six references remain. The gate is the invite list alone
+ * the write-once lock — is computed from **four** composite foreign keys: `group_member`, `perjadin`,
+ * `class_record` and `session_record`. The gate is the invite list alone
  * (ADR-0003, amended by #115): any email may be listed, and with only the one Role left `addPerson`
  * no longer refuses a Staff member on a non-DITSAMA address.
  */
@@ -299,24 +301,34 @@ describe("roster", () => {
     expect(byEmail(list, "unused@gmail.com")?.used).toBe(false);
   });
 
-  it("flags a Story author as used — the sixth composite reference", async () => {
+  it("flags a Group member who is not the PIC", async () => {
     const admin = await administrator();
-    const author = await seedPerson({
-      fullName: "Penulis",
-      email: "penulis@ditsama.itb.ac.id",
+    const leader = await seedPerson({ fullName: "Ketua", email: "ketua@gmail.com", role: "Staff" });
+    const member = await seedPerson({
+      fullName: "Anggota",
+      email: "anggota@gmail.com",
+      role: "Staff",
+    });
+    const trip = await addPerjadin({ picPersonId: leader.id });
+    await addGroupMember(trip.id, member.id);
+
+    const list = await roster(admin);
+    expect(byEmail(list, "anggota@gmail.com")?.used).toBe(true);
+  });
+
+  it("flags a Session Record filer who is on no trip", async () => {
+    const admin = await administrator();
+    const filer = await seedPerson({
+      fullName: "Pelapor",
+      email: "lapor@gmail.com",
       role: "Staff",
     });
     const school = await oneSchool();
-    await db.insert(schema.story).values({
-      slug: "cerita-1",
-      schoolId: school.id,
-      title: "Judul",
-      body: "Isi",
-      writtenByPersonId: author.id,
-    });
+    const session = await addSession({ schoolId: school.id, heldOn: "2026-09-01" });
+    await addSessionRecord({ sessionId: session.id, filedByPersonId: filer.id });
 
     const list = await roster(admin);
-    expect(byEmail(list, "penulis@ditsama.itb.ac.id")?.used).toBe(true);
+    expect(byEmail(list, "lapor@gmail.com")?.used).toBe(true);
   });
 
   it("carries each Person's Grants, ordered, and an empty list for one with none", async () => {
