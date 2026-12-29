@@ -55,3 +55,9 @@ set of names who taught its parallel rooms.
   Sessions at distinct moments.
 - It is **hard to reverse**: the recorded Stream values are gone. Reinstating a per-Stream offline
   model would need every Session's Stream re-entered by hand and the index widened again.
+
+## Amendment (2026-12-29): `story.stream` is gone
+
+The `story` table is dropped ([ADR-0067](./0067-stories-are-no-longer-written-or-published.md),
+[#616](https://github.com/sugt-itb/sugt-itb-26/issues/616)). Stream survives on
+`assessment_completion` and `group_member`.

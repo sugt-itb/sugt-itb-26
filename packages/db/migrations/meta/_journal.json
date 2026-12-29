@@ -442,6 +442,13 @@
       "when": 1797841748710,
       "tag": "0062_keuangan_lpj_workbook",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798510833461,
+      "tag": "0063_drop_story_tables",
+      "breakpoints": true
     }
   ]
 }

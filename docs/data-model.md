@@ -28,8 +28,7 @@ One of these carries a claim worth verifying rather than assuming when the migra
 `least()` ignoring NULLs, which is what lets a nullable `lodging` leave the elaboration rule
 intact.
 
-**Five rows left this list.** `story` and `story_photo` are applied, by migration `0005`.
-`transaction.category` and `transaction.incurred_by_person_id` are applied, by migration `0006`
+**Four rows left this list.** `transaction.category` and `transaction.incurred_by_person_id` are applied, by migration `0006`
 — note that it adds `category` as `NOT NULL` with no default and no backfill, which is correct
 only because no Perjadin has been filed and the table is empty everywhere; it fails loudly
 rather than guessing a value if that ever stops being true.
@@ -67,7 +66,6 @@ list below exists so nobody later "completes" the schema by adding the rest.
 | Aspect                                                       | Not a table and not a value. Every Aspect on all four evaluations is a **column**; `@sugt/domain` names each rubric.                                                                          |
 | Rating                                                       | Not a table. A Rating is one Aspect column on one row of an evaluation.                                                                                                                       |
 | Transaction category                                         | Not a table. A `text` column on `transaction`, CHECKed against a closed set — see [Money](#money).                                                                                            |
-| Story kind                                                   | Not a table. A `text` column on `story`; field narrative or a Final Project piece, and nothing else differs between them.                                                                     |
 
 Every CHECK constraint value list in this document is **character-for-character** an
 `as const` array in `packages/domain/src/index.ts` — `STREAMS`, `CLASS_KINDS`,
@@ -77,12 +75,12 @@ the two is visible by reading them side by side. A new fixed set belongs in both
 neither.
 
 A column CHECKed against a **whole** set is read back as that set's type rather than as
-`string`. A column CHECKed against a **single member** of one — `perjadin.pic_role`
-and the two `filed_by_role` columns — now carries that member as a
-literal type too: [#52](https://github.com/mafiefa02/sugt/issues/52) settled it, so each reads
-back as `"Staff"` — or `"Teaching Team"` on the now-dead `class_record.filed_by_role` — via
-`$type<"Staff">()` rather than `string`. (`session_teacher.person_role` was one of these until T3
-dropped the table, [#153](https://github.com/mafiefa02/sugt/issues/153).) Neither is DDL, and the
+`string`. Four columns CHECKed against a **single member** of one — `perjadin.pic_role`,
+`session_pimpinan.role` and the `filed_by_role` of `session_record` and `class_record` — carry that
+member as a literal type too: [#52](https://github.com/mafiefa02/sugt/issues/52) settled it, so each
+reads back as `"Staff"` — `"Pimpinan"` on `session_pimpinan.role`, `"Teaching Team"` on the now-dead
+`class_record.filed_by_role` — rather than `string`. (`group_member.role` and
+`session_footage.uploaded_by_role` are CHECKed to `'Staff'` alone but typed `Role` and `string`.) Neither is DDL, and the
 header of `packages/db/src/schema/index.ts` carries the reasoning.
 
 The four Aspect lists are the exception — `CLASS_RECORD_ASPECTS`, `SESSION_RECORD_ASPECTS`,
@@ -185,21 +183,22 @@ leaving Staff alone once online Sessions named their teachers as free-text names
 the two `pengajar_*` columns) and `session_teacher` — its last user — was dropped;
 [#179](https://github.com/mafiefa02/sugt/issues/179)
 then widened `role` to `check (role in ('Staff', 'Pimpinan'))` to admit a second signed-in principal.
-**Only that CHECK widened.** Every composite `(id, role)` foreign key below still pins `role =
-'Staff'`, so the widened role satisfies none of them — a Pimpinan is a login-only, **read-only**
-Person, kept out of Group membership, the PIC seat, a Session Record and a Story authorship by
-exactly those untouched keys ([ADR-0025](./adr/0025-pimpinan-is-a-second-signed-in-read-only-person-role.md)).
+**Only that CHECK widened.** Every composite `(id, role)` foreign key for a working position still
+pins `role = 'Staff'`, so the widened role satisfies none of them — a Pimpinan is a login-only,
+**read-only** Person, kept out of Group membership, the PIC seat and a Session Record by exactly those
+untouched keys ([ADR-0025](./adr/0025-pimpinan-is-a-second-signed-in-read-only-person-role.md)).
 
-**`role` is write-once, and the database already enforces it.** Five composite foreign
+**`role` is write-once, and the database already enforces it.** Six composite foreign
 keys point at `person (id, role)` — from `group_member`, `class_record`, `session_record`,
-`story.written_by_person_id` and `perjadin.pic_person_id` — and
+`perjadin.pic_person_id`, `session_pimpinan` and `session_footage.uploaded_by_person_id` — and
 none declares `on update`, so all default to `NO ACTION`. The moment a Person has been on a trip,
-filed a record or authored a Story, Postgres refuses to change their role. (`session_teacher` was a
-sixth until T3 dropped it, [#153](https://github.com/mafiefa02/sugt/issues/153); `session.online_pic`
-another until #284 dropped the online PIC.) `class_record`'s FK still pins `'Teaching Team'`, but that table is
-dead — no Person can hold that role now, so nothing satisfies it. This is not a policy anyone
-added; it falls out of the composite keys, and it is written here because an unwritten enforced
-constraint reads as a bug the first time it fires.
+filed a record, been recorded as a Session's Pimpinan or uploaded Session Footage, Postgres refuses to
+change their role. The lock `/orang` shows reads the first four only. (`session_teacher` was another
+until T3 dropped it, [#153](https://github.com/mafiefa02/sugt/issues/153); `session.online_pic` until
+#284 dropped the online PIC; and `story` until #616 dropped the table.) `class_record`'s FK still
+pins `'Teaching Team'`, but that table is dead — no Person can hold that role now, so nothing
+satisfies it. This is not a policy anyone added; it falls out of the composite keys, and it is
+written here because an unwritten enforced constraint reads as a bug the first time it fires.
 
 `unique (id, role)` looks pointless next to a primary key on `id`. It is the target of
 composite foreign keys elsewhere in this schema, and it is what lets "the PIC is Staff" and "only
@@ -439,7 +438,7 @@ and [ADR-0038](./adr/0038-offline-sessions-carry-no-stream-and-parallel-rooms-ar
 it off offline ones: the material taught in a Session is a combination of both Streams, not one, so
 there is nothing to record. Migration `0032` drops `stream` with `session_stream_check` and
 `session_offline_stream_not_null`, discarding the values. Stream survives where it does describe
-something — `group_member`, `assessment_completion`, `story` — just not on `session`.
+something — `group_member` and `assessment_completion` — just not on `session`.
 
 **Online Sessions have no uniqueness index**
 ([ADR-0058](./adr/0058-a-school-may-hold-several-online-sessions-on-one-day.md), amending
@@ -2107,161 +2106,6 @@ the setter.
 
 ---
 
-## Stories
-
-**Nothing reads or writes these tables any more**
-([ADR-0067](./adr/0067-stories-are-no-longer-written-or-published.md)), except the check that locks
-the Role of a Person who once wrote a Story.
-
-The public narrative, authored in the internal app by Staff and read by `@sugt/public`
-through the published-Stories routes. Decided, not yet written as Drizzle — the shape below
-is the contract, and it is the largest thing on the critical path now that
-[ADR-0008](./adr/0008-public-narrative-is-authored-in-the-internal-app.md)'s second
-amendment puts the authoring UI in the first release.
-
-```sql
-create table story (
-  id              uuid primary key default gen_random_uuid(),
-  slug            text not null unique,
-  school_id       uuid not null references school (id),
-  stream          text check (stream in ('STEM', 'Research')),
-  kind            text not null default 'field'
-                    check (kind in ('field', 'final_project')),
-  title           text not null,
-  body            text not null,
-  cover_photo_id  uuid,              -- references story_photo (id); added below
-  published_at    timestamptz,
-
-  written_by_person_id  uuid not null,
-  written_by_role       text not null default 'Staff' check (written_by_role = 'Staff'),
-  created_at            timestamptz not null default now(),
-  updated_at            timestamptz not null default now(),
-
-  foreign key (written_by_person_id, written_by_role) references person (id, role)
-);
-
-create table story_photo (
-  id                     uuid primary key default gen_random_uuid(),
-  story_id               uuid not null references story (id) on delete cascade,
-  storage_path           text not null unique,
-  content_type           text not null,
-  byte_size              bigint not null,
-  caption                text,
-  uploaded_by_person_id  uuid not null references person (id),
-  uploaded_at            timestamptz not null default now()
-);
-```
-
-`story` and `story_photo` reference each other, so the cover cannot be inline — it is added
-once both tables exist, the way the PIC-membership constraint on [Travel](#travel) is. Only the
-placement is shared; this one needs no deferral, and why is below:
-
-```sql
-alter table story
-  add constraint story_cover_photo_id_fkey
-  foreign key (cover_photo_id) references story_photo (id) on delete set null;
-```
-
-**`school_id` is NOT NULL, and it is the only thing a Story attaches to.** The design's cards
-carry a School, a Cluster and a Stream — but the Cluster is `school.cluster_id` reached
-through the join, exactly as everywhere else, so it is not a second reference. There is no
-`cluster_id` and no `perjadin_id`. A public Story hanging off the trip that carries the money
-is a boundary [ADR-0004](./adr/0004-delivery-data-is-open-internally-money-is-not.md) draws
-deliberately, and the design never asks for one.
-
-The cost is stated plainly: a Programme-wide piece belonging to no single School has nowhere
-to live. That is a homepage-copy problem, not a feed entry.
-
-**`stream` is nullable**, unlike everywhere else it appears. It is the badge on the card, and
-a Story about a whole visit is about both.
-
-**`kind` is how a Final Project reaches the public without becoming a record.**
-[ADR-0009](./adr/0009-the-tool-tracks-delivery-not-outcomes.md) refuses to track Project Teams
-and Final Projects, and it still does — nothing here enrols one, counts one or gives one a
-state. A Final Project reaches a public page the only way any narrative does: somebody wrote a
-piece about it. `kind` exists because the public site gives those pieces their own section
-rather than a filter chip on the stories feed, so the payload has to say which is which.
-
-It is a column rather than a table for the same reason Topic and Problem are: there is one
-value per row, nothing joins to it, and the two kinds differ in where they are listed and in
-nothing else. Same editor, same upload path, same payload. `STORY_KINDS` in
-`packages/domain/src/index.ts` carries the pair.
-
-**`body` is Markdown**, rendered on the public site through a strict allowlist — see
-[ADR-0015](./adr/0015-story-bodies-are-markdown-and-the-editor-schema-is-the-allowlist.md),
-which is also where the constraint binding the editor to that allowlist is argued. Nothing in
-this table enforces the format; it is `text`, and the rule lives in the two pieces of code that
-write and render it.
-
-**`published_at` NULL is a draft.** No status enum — three states would owe three glossary
-terms for a distinction the surface does not yet make. Setting it publishes; clearing it takes
-the Story down, and the internal app calls a revalidation route on `@sugt/public` when either
-happens. That route is the only write-shaped thing the public app will ever have, and it
-writes nothing but its own cache. It exists because the public site serves its last good
-payload indefinitely (see the endpoint contract in ADR-0008) — fine for a figure, not fine for
-a photograph that has to come down now.
-
-**Publishing is Staff-only, and that is a composite foreign key like every other role rule
-here.** `written_by_role` is pinned to `'Staff'` and the pair references `person (id, role)`
-— the seventh target of the `unique (id, role)` index, alongside the PIC, who taught, and who
-filed each internal record. [ADR-0004](./adr/0004-delivery-data-is-open-internally-money-is-not.md)
-says publishing is Staff-only; without this it would be the one such rule held by convention.
-It also means a Story's author inherits write-once `role`, which is the correct behaviour: the
-person who wrote it was Staff when they wrote it.
-
-**`story_photo` was built to mirror `transaction_evidence`** column for column: `storage_path
-unique`, `content_type`/`byte_size`, uploader and timestamp, so there was one upload pattern to
-build and one to learn. Receipts have since moved to Google Drive (ADR-0040), so the two now
-differ in where the file lives — a Drive id there, a `storage_path` here — and a Story photograph
-is the app's only upload to Supabase Storage. `uploaded_by_person_id` references `person` alone
-rather than the pair, exactly as `transaction_evidence` does — uploading is not a role-gated act,
-and the Story it hangs off already carries the Staff constraint. Keys are
-`story/{story_id}/{uuid}` in `public-media`.
-
-**There is no ordering.** The gallery renders by `uploaded_at`, tie-broken by `id`, and Staff
-cannot rearrange it without deleting and re-uploading — a cost named and accepted rather than
-overlooked. The tie-break is not decoration: a bulk upload gives several rows the same default
-timestamp, and without it the order is not stable between reads.
-
-**The cover is its own field, not "whichever photograph is first".** `story.cover_photo_id` is
-nullable and `on delete set null`, so deleting the photograph that happens to be the cover clears
-the field rather than blocking the delete. Two consequences come with that choice and were taken
-with it: the two tables now reference each other, so **the cover is set in a second statement**
-once the photographs have landed rather than in the insert; and **no deferred constraint is
-needed**, because the column is nullable — unlike the PIC-membership foreign key, which had to be
-deferred precisely because neither side could go first.
-
-**This document previously said `position` orders them and makes the first the cover.** That was
-false in both halves, and the wholesale-rewrite pattern it argued for went with it: there is no
-`unique (story_id, position)` left for an intermediate state to collide with, so nothing here
-rewrites every row. [The Group](#the-group) is now the only place in this schema that pattern
-lives.
-
-**Publishing is blocked while photographs exist and none of them is the cover.** Not a warning —
-the control is unavailable. A Story with **no** photographs at all is not gated, because there is
-nothing to choose a cover from and nothing missing.
-
-**It is the only gate in the product, and that is worth stating rather than burying.** The
-standing rule is the opposite: `CONTEXT.md` says nothing is required and nothing is blocked, and
-[`product.md`](./product.md) says _"Nothing is gated"_ of the one screen most tempted to gate
-something. The approval regime an early design drew was refused outright, and so was gating the
-acquittal's submission on evidence being attached. This exception is accepted for a reason that
-does not generalise: the public site is the portfolio DITSAMA is judged by, and an imageless card
-beside eight illustrated ones reads as broken rather than as a choice. It gates publishing and
-nothing else. It is also not a precedent — a field a form insists on before it will submit is a
-different thing, and the next rule that wants to withhold an action until some **other** record
-is complete has to make its own case rather than cite this one.
-
-Recording a transaction now requires its receipts
-([ADR-0039](./adr/0039-every-transaction-is-recorded-with-its-evidence.md)), and **that is the
-other kind of rule: a field a form insists on before it will submit**. The receipts are part of
-the line being written, not a separate record the action waits on. (Filing, whose evidence check
-was the backstop for lines recorded before that rule, is gone: the Report is neither filed nor due,
-[ADR-0055](./adr/0055-the-perjadin-report-is-neither-filed-nor-due.md).)
-
-A Story's photographs are public by intent, which is the whole difference from a receipt — see
-[Object storage](#object-storage).
-
 ## Object storage
 
 **The app uses no Supabase Storage bucket.** Every file it keeps is in the company's Google Drive.
@@ -2722,22 +2566,6 @@ belongs at the edge, not in a constraint.
 Session's status. The handler that resolves the token refuses it, and the submit action resolves
 again.
 
-**That a Story's cover is one of its own photographs.** `story.cover_photo_id` references
-`story_photo (id)` alone, so nothing prevents one Story carrying another Story's photograph as
-its cover. The device that would hold it is the one this schema reaches for everywhere else — a
-`unique (id, story_id)` on `story_photo` and a composite foreign key into that pair — and it is
-not added today because the editor only ever offers a Story the photographs uploaded to it. If
-that proves optimistic, that is the upgrade: a `unique (id, story_id)` on `story_photo`, and
-`story`'s single-column foreign key replaced by `(cover_photo_id, id)` referencing it. A null
-cover still passes, under the same `MATCH SIMPLE` rule that lets offline Sessions carry no PIC
-columns.
-
-**That a Story with photographs has a cover before it is published.** This is the only gate in
-the product and the database holds no part of it: `published_at` is a nullable timestamp and
-nothing ties it to `cover_photo_id`. The editor withholds the control, so a direct `update`
-would publish an uncovered Story without complaint. See [Stories](#stories) for why the gate
-exists at all.
-
 ### What deleting a Perjadin does
 
 `group_member` cascades. `transaction` cascades, and `transaction_evidence` cascades from
@@ -2786,9 +2614,6 @@ cascade and the deferred PIC foreign key resolve against each other rather than 
   question** — see [Money](#money); the categories came off the approved budget rather than off
   a form nobody has read. What remains open is the document those figures are eventually typed
   onto, and whether it wants anything `transaction` does not already hold.
-- **The publishing tables are designed but not written.** [Stories](#stories) has the
-  contract; it is not yet Drizzle, not yet migrated, and not yet checked against a real
-  Postgres the way the rest of this document was.
 - **The founding-Staff seed.** A separate artefact from `reference-data.sql`, holding the
   rows that break the sign-in bootstrap and nothing else. See
   [ADR-0013](./adr/0013-people-are-added-in-the-tool-and-their-role-is-write-once.md).
