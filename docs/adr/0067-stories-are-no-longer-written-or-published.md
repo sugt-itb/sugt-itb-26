@@ -33,12 +33,14 @@ publishing would not wait on the developer; the path was never the bottleneck.
    ([#613](https://github.com/sugt-itb/sugt-itb-26/issues/613)). Done with this ADR.
 2. **The internal app** — the editor, the Stories routes and `@sugt/story-format`
    ([#614](https://github.com/sugt-itb/sugt-itb-26/issues/614)). Done: the app opens no Storage
-   bucket, and only the check that locks a Story author's Role still reads the `story` table.
+   bucket.
 3. **The backup, the bucket and the environment variables**, by hand
-   ([#615](https://github.com/sugt-itb/sugt-itb-26/issues/615)). Not yet done.
+   ([#615](https://github.com/sugt-itb/sugt-itb-26/issues/615)). Done on 2026-12-29.
 4. **The `story` and `story_photo` tables**
-   ([#616](https://github.com/sugt-itb/sugt-itb-26/issues/616)). Not yet done, and last, so that nothing
-   is dropped before it is backed up.
+   ([#616](https://github.com/sugt-itb/sugt-itb-26/issues/616)). Done: migration `0063` drops both, and
+   the check that locks a Person's Role no longer reads `story`. It came last so that nothing was
+   dropped before it was backed up. In each environment the code is deployed before the migration
+   runs, because the build before it still reads `story` on `/orang`.
 
 ## Consequences
 

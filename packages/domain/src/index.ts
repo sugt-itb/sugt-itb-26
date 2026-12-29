@@ -18,7 +18,7 @@
  * `docs/data-model.md` names this file as where the CHECK's list is kept in step.
  *
  * That is a narrow exception and not a general licence. Every other set here — `STREAMS`,
- * `CLASS_KINDS`, `SESSION_MODES`, `SESSION_STATUSES`, `ROLES`, `STORY_KINDS` — names things
+ * `CLASS_KINDS`, `SESSION_MODES`, `SESSION_STATUSES`, `ROLES` — names things
  * the glossary defines, and the rule above governs anything new by default. A set of *values*
  * earns this exception only when `CONTEXT.md` has explicitly declined to define them, which
  * is a sentence somebody has to write there first.
@@ -257,8 +257,8 @@ export function formatRupiah(n: number): string {
  * second signed-in role** ([#179](https://github.com/mafiefa02/sugt/issues/179)): a read-only
  * principal who reads every non-money delivery surface, writes nothing, and lands on the Dashboard (`/`).
  * It is a Person role and nothing more — the widened CHECK admits it, but every composite `(id, role)`
- * FK still pins `'Staff'`, so a Pimpinan is never a Group member, a PIC, a Session-Record filer or a
- * Story author (see `docs/adr/0025-pimpinan-is-a-second-signed-in-read-only-person-role.md` and the
+ * FK for a working position still pins `'Staff'`, so a Pimpinan is never a Group member, a PIC or a
+ * Session-Record filer (see `docs/adr/0025-pimpinan-is-a-second-signed-in-read-only-person-role.md` and the
  * CHECK in `packages/db/src/schema/people.ts`). The Programme's leadership, once folded into senior
  * Staff, now have this signed-in read-only role of their own — see
  * `docs/adr/0004-delivery-data-is-open-internally-money-is-not.md`. The teaching **team** concept
@@ -369,14 +369,6 @@ export const GRANT_DESCRIPTIONS: Record<Grant, string> = {
   "Dashboard Viewer": "membaca Dashboard",
   Keuangan: "membaca LPJ di Keuangan",
 };
-
-/**
- * The two kinds a Story may be. They share one editor and one upload path; they differ only
- * in where the public site lists them — a Final Project reaches the public this way without
- * becoming a tracked record (see `docs/adr/0009-the-tool-tracks-delivery-not-outcomes.md`).
- */
-export const STORY_KINDS = ["field", "final_project"] as const;
-export type StoryKind = (typeof STORY_KINDS)[number];
 
 /**
  * How many Sessions each School receives, by mode. The same for every School and

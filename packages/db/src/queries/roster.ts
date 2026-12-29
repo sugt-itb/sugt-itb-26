@@ -5,7 +5,6 @@ import { db } from "../client";
 import { user } from "../schema/auth";
 import { classRecord, sessionRecord } from "../schema/evaluations";
 import { person, personGrant } from "../schema/people";
-import { story } from "../schema/stories";
 import { groupMember, perjadin } from "../schema/travel";
 import type { Person } from "./caller";
 import { requireGrant, requireStaff } from "./staff-only";
@@ -24,8 +23,8 @@ import { requireGrant, requireStaff } from "./staff-only";
  *   shows side by side. The three states are `revoked` (`active = false`), `signed in`, and
  *   invited-but-never-signed-in — the last is real because the invite gates signup.
  *
- * - **`used`** — whether the Person is referenced by any of the **six** composite foreign keys
- *   into `person (id, role)`. None declares `on update`, so Postgres refuses to change a used
+ * - **`used`** — whether the Person is referenced through any of the **four** composite foreign keys
+ *   into `person (id, role)` that `usedByComposite` reads. None declares `on update`, so Postgres refuses to change a used
  *   Person's `role`: it is write-once, and the screen shows a lock rather than an edit the
  *   database would reject. Correcting a role is revoke-and-re-add, which `addPerson` and
  *   `revokePerson` already do between them.
@@ -41,7 +40,7 @@ export type RosterEntry = {
   active: boolean;
   /** A `better_auth.user` row exists for this email — they have signed in at least once. */
   signedIn: boolean;
-  /** Referenced by one of the six composite foreign keys, so their `role` is now write-once. */
+  /** Referenced through one of the four composite foreign keys the check reads, so their `role` is now write-once. */
   used: boolean;
   /**
    * The Grants this Person holds (ADR-0028), ordered, so the roster's Grant picker shows each
@@ -54,8 +53,8 @@ export type RosterEntry = {
 /**
  * The outer `person` row's columns, **qualified by hand**. Drizzle renders `person.id` as bare
  * `"id"` when `person` is the single FROM table, and inside these correlated subqueries that
- * collides with the sub-table's own `id`/`email` column — so `sy.written_by_person_id = "id"`
- * silently means `= sy.id` and never matches. Writing `"person"."id"` keeps the correlation. The
+ * collides with the sub-table's own `id`/`email` column — so `pj.pic_person_id = "id"`
+ * silently means `= pj.id` and never matches. Writing `"person"."id"` keeps the correlation. The
  * table is `person`, unaliased, because `roster` does `.from(person)` with no `.as()` — **if that
  * FROM is ever aliased, these two must change with it**, and Postgres will error on the stale name
  * rather than mis-bind, which is the failure you want.
@@ -64,22 +63,23 @@ const OUTER_PERSON_ID = sql.raw(`"person"."id"`);
 const OUTER_PERSON_EMAIL = sql.raw(`"person"."email"`);
 
 /**
- * Whether a Person is used anywhere their `(id, role)` is a composite foreign key's target.
+ * Whether a Person is used by one of the four tables this check reads, each holding their
+ * `(id, role)` through a composite foreign key.
  *
- * **Five references now** (#284): the online-Session PIC is dropped, so `session.online_pic_person_id`
- * — the sixth — is gone from this check along with the column. `session_teacher` went earlier (T3,
- * #153). `class_record`'s FK stays in the check — the table stands as a dead surface — but nothing
+ * **Four references**: `group_member`, `perjadin`, `class_record` and `session_record`. **Two more
+ * composite keys exist and are not read here**: `session_pimpinan` and `session_footage`. Postgres
+ * refuses a role change through those too, but a Person used only there shows no lock.
+ * `class_record`'s FK stays in the check — the table stands as a dead surface — but nothing
  * satisfies it, because a Class Record filer would be a `Teaching Team` Person and that role is
- * retired; every active Person is Staff. The single-column references to `person(id)` —
- * `transaction.created_by`, `session_feedback_token.issued_by`, `perjadin_evaluation.filed_by`
- * and the rest — do **not** lock the role, because they do not pin `role`, so they are absent here.
+ * retired. The single-column references to `person(id)` — `transaction.created_by`,
+ * `session_feedback_token.issued_by` and the rest — do **not** lock the role, because they do not
+ * pin `role`, so they are absent here.
  */
 const usedByComposite = sql<boolean>`(
   exists (select 1 from ${groupMember} gm where gm.person_id = ${OUTER_PERSON_ID})
   or exists (select 1 from ${perjadin} pj where pj.pic_person_id = ${OUTER_PERSON_ID})
   or exists (select 1 from ${classRecord} cr where cr.filed_by_person_id = ${OUTER_PERSON_ID})
   or exists (select 1 from ${sessionRecord} sr where sr.filed_by_person_id = ${OUTER_PERSON_ID})
-  or exists (select 1 from ${story} sy where sy.written_by_person_id = ${OUTER_PERSON_ID})
 )`;
 
 /** A `better_auth.user` row for this email, compared case-insensitively as the invite gate does. */
