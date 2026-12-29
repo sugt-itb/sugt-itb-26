@@ -184,7 +184,7 @@ finish() {
 # Phase 2 (migrate, seed, founding Staff) waits for #24 and is NOT run here.
 # ──────────────────────────────────────────────────────────────────────────
 
-TOTAL_STAGES=8
+TOTAL_STAGES=7
 
 INTERNAL_ENV="apps/internal/.env"
 PUBLIC_ENV="apps/public/.env"
@@ -209,14 +209,14 @@ say "Settled by the dev. ADR-0002 contradicted itself — its opening line deplo
 say "to sugt.itb.ac.id, its consequences required a domain DITSAMA controls. The"
 say "rule wins and the opening line is the error; the correction is booked on #39."
 say ""
-PUBLIC_APP_URL="https://sugtitb.com"
+PUBLIC_SITE_URL="https://sugtitb.com"
 BETTER_AUTH_URL="https://internal.sugtitb.com"
-note "  Public site   $PUBLIC_APP_URL"
+note "  Public site   $PUBLIC_SITE_URL"
 note "  Internal tool $BETTER_AUTH_URL"
 say ""
-note "Buy sugtitb.com first if you have not — stage 6 attaches both to Vercel."
+note "Buy sugtitb.com first if you have not — stage 5 attaches both to Vercel."
 if confirm "Change either of these?"; then
-  ask PUBLIC_APP_URL  "Public site base URL:"
+  ask PUBLIC_SITE_URL "Public site base URL:"
   ask BETTER_AUTH_URL "Internal tool base URL:"
 fi
 say ""
@@ -224,8 +224,7 @@ warn "The internal URL is also what students scan on a QR code at /f/{token}."
 note "That was decided in #18: the public app holds no credentials, so it cannot serve it."
 INTERNAL_APP_URL="$BETTER_AUTH_URL"
 write_env BETTER_AUTH_URL "$BETTER_AUTH_URL"
-write_env PUBLIC_APP_URL  "$PUBLIC_APP_URL"
-fact "Public app URL: $PUBLIC_APP_URL"
+fact "Public app URL: $PUBLIC_SITE_URL"
 fact "Internal app URL: $BETTER_AUTH_URL"
 pause "Press Enter to continue."
 
@@ -247,20 +246,14 @@ note "  DIRECT_URL   — Session pooler,     port 5432 — drizzle-kit migration
 ask_secret DATABASE_URL "Paste the TRANSACTION pooler string (port 6543):"
 ask_secret DIRECT_URL   "Paste the SESSION pooler string (port 5432):"
 say ""
-step "Project Settings → API: copy the Project URL and the service_role key."
-warn "service_role bypasses RLS. It never leaves @sugt/internal and is never NEXT_PUBLIC_*."
-ask       SUPABASE_URL              "Project URL:"
-ask_secret SUPABASE_SERVICE_ROLE_KEY "service_role key:"
-write_env DATABASE_URL              "$DATABASE_URL"
-write_env DIRECT_URL                "$DIRECT_URL"
-write_env SUPABASE_URL              "$SUPABASE_URL"
-write_env SUPABASE_SERVICE_ROLE_KEY "$SUPABASE_SERVICE_ROLE_KEY"
+write_env DATABASE_URL "$DATABASE_URL"
+write_env DIRECT_URL   "$DIRECT_URL"
 fact "Supabase dev: ref $SUPABASE_DEV_REF, region $SUPABASE_DEV_REGION, tier $SUPABASE_DEV_TIER"
 pause "Press Enter to continue."
 
 # ── 3 ─────────────────────────────────────────────────────────────────────
 stage "Supabase — the production project"
-say "Create it now; its credentials go straight into Vercel in stage 6 and are"
+say "Create it now; its credentials go straight into Vercel in stage 5 and are"
 say "deliberately NOT written to any local file."
 open_url "https://supabase.com/dashboard/new"
 step "Create a second project. Same region."
@@ -268,24 +261,11 @@ step "Project Settings → General: copy the ref and region."
 ask SUPABASE_PROD_REF    "Production project ref:"
 ask SUPABASE_PROD_REGION "Production region:"
 ask SUPABASE_PROD_TIER   "Plan tier (free / pro):"
-note "Keep this tab open — stage 6 needs its connection strings and service_role key."
+note "Keep this tab open — stage 5 needs its connection strings."
 fact "Supabase prod: ref $SUPABASE_PROD_REF, region $SUPABASE_PROD_REGION, tier $SUPABASE_PROD_TIER"
 pause "Press Enter to continue."
 
 # ── 4 ─────────────────────────────────────────────────────────────────────
-stage "Buckets — on BOTH projects"
-say "One bucket each. Receipts are not here: they live in the company Google Drive (ADR-0040)."
-open_url "https://supabase.com/dashboard/project/$SUPABASE_DEV_REF/storage/buckets"
-step "Create 'public-media'  — PUBLIC.  Published Story photographs."
-say ""
-warn "Add NO bucket policies. Zero is correct, not an omission:"
-note "every access goes through the service role, which is never subject to RLS (#8)."
-say ""
-step "Now repeat the bucket on the PRODUCTION project."
-open_url "https://supabase.com/dashboard/project/$SUPABASE_PROD_REF/storage/buckets"
-pause "Bucket created on both projects? Press Enter."
-
-# ── 5 ─────────────────────────────────────────────────────────────────────
 stage "Google OAuth — the development client"
 say "Google is the only sign-in provider. Email-and-password stays off."
 open_url "https://console.cloud.google.com/apis/credentials"
@@ -304,7 +284,7 @@ note "Create a SECOND client for production later, or add the production redirec
 note "URI to this one. Either works; separate clients fail more safely."
 pause "Press Enter to continue."
 
-# ── 6 ─────────────────────────────────────────────────────────────────────
+# ── 5 ─────────────────────────────────────────────────────────────────────
 stage "Vercel — two projects, and the production variables"
 say "One project per app. This is where the production Supabase credentials go."
 open_url "https://vercel.com/new"
@@ -313,45 +293,41 @@ step "Attach the two domains you settled in stage 1."
 say ""
 say "On the INTERNAL project → Settings → Environment Variables, set:"
 note "  DATABASE_URL, DIRECT_URL          — production, from the tab in stage 3"
-note "  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY"
 note "  BETTER_AUTH_SECRET, BETTER_AUTH_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET"
-note "  PUBLIC_APP_URL, AGGREGATES_SECRET, REVALIDATE_SECRET"
+note "  AGGREGATES_SECRET"
 say ""
 say "On the PUBLIC project, set only:"
-note "  INTERNAL_APP_URL, AGGREGATES_SECRET, REVALIDATE_SECRET"
+note "  INTERNAL_APP_URL, AGGREGATES_SECRET"
 say ""
 warn "@sugt/public gets NO database variable of any kind. AGENTS.md rule 1."
 warn "None of these is NEXT_PUBLIC_* and none may become one — AGGREGATES_SECRET"
 note "is the only thing keeping the aggregates endpoints non-browser-reachable."
-note "Stage 7 generates the three secrets; come back and paste them if you like."
+note "Stage 6 generates the two secrets; come back and paste them if you like."
 pause "Press Enter to continue."
 
-# ── 7 ─────────────────────────────────────────────────────────────────────
-stage "Generate the three shared secrets"
+# ── 6 ─────────────────────────────────────────────────────────────────────
+stage "Generate the two secrets"
 say "Generated here rather than typed, once per environment."
 BETTER_AUTH_SECRET=$(gen)
 AGGREGATES_SECRET=$(gen)
-REVALIDATE_SECRET=$(gen)
 write_env BETTER_AUTH_SECRET "$BETTER_AUTH_SECRET"
 write_env AGGREGATES_SECRET  "$AGGREGATES_SECRET"
-write_env REVALIDATE_SECRET  "$REVALIDATE_SECRET"
 say ""
-warn "AGGREGATES_SECRET and REVALIDATE_SECRET are shared between the two apps,"
-note "so each is declared on BOTH sides. When you rotate one later, set the new"
+warn "AGGREGATES_SECRET is shared between the two apps,"
+note "so it is declared on BOTH sides. When you rotate it later, set the new"
 note "value on the READER first and the WRITER second — a mismatch fails at"
 note "request time rather than build time, which is the harder failure to read."
 say ""
-note "Values are in $INTERNAL_ENV. Copy them into Vercel when you set stage 6."
+note "Values are in $INTERNAL_ENV. Copy them into Vercel when you set stage 5."
 pause "Press Enter to continue."
 
-# ── 8 ─────────────────────────────────────────────────────────────────────
+# ── 7 ─────────────────────────────────────────────────────────────────────
 stage "Write the remaining env files"
 say "Three files: the internal app, the public app, and @sugt/db."
 
 ENV_FILE="$PUBLIC_ENV"
 write_env INTERNAL_APP_URL  "$INTERNAL_APP_URL"
 write_env AGGREGATES_SECRET "$AGGREGATES_SECRET"
-write_env REVALIDATE_SECRET "$REVALIDATE_SECRET"
 
 ENV_FILE="$DB_ENV"
 write_env DATABASE_URL "$DATABASE_URL"
@@ -373,11 +349,10 @@ pause "Press Enter for the summary."
 
 _clear
 printf '\n%s%s  What went where%s\n\n' "$BOLD" "$BLUE" "$RESET"
-note "  apps/internal/.env  — DATABASE_URL DIRECT_URL SUPABASE_URL"
-note "                        SUPABASE_SERVICE_ROLE_KEY BETTER_AUTH_SECRET"
+note "  apps/internal/.env  — DATABASE_URL DIRECT_URL BETTER_AUTH_SECRET"
 note "                        BETTER_AUTH_URL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET"
-note "                        PUBLIC_APP_URL AGGREGATES_SECRET REVALIDATE_SECRET"
-note "  apps/public/.env    — INTERNAL_APP_URL AGGREGATES_SECRET REVALIDATE_SECRET"
+note "                        AGGREGATES_SECRET"
+note "  apps/public/.env    — INTERNAL_APP_URL AGGREGATES_SECRET"
 note "  packages/db/.env    — DATABASE_URL DIRECT_URL"
 printf '\n'
 note "  All three are covered by .gitignore's .env* rule. Keep it that way."

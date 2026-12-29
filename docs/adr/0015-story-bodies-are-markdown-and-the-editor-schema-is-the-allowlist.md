@@ -1,5 +1,8 @@
 # Story bodies are Markdown, and the editor's schema is the render allowlist
 
+> **Superseded by [ADR-0067](./0067-stories-are-no-longer-written-or-published.md) (2026-12-28, [#613](https://github.com/sugt-itb/sugt-itb-26/issues/613)):** Stories are no longer
+> written or published, so there is no body to store, edit or render.
+
 `story.body` holds Markdown as `text`. The public site renders it through a strict allowlist.
 The internal app authors it in a WYSIWYG editor whose document schema **is** that allowlist,
 expressed once rather than twice.

@@ -10,7 +10,6 @@ import {
   ListVideo,
   type LucideIcon,
   MessageSquare,
-  Newspaper,
   Plane,
   School,
   ScrollText,
@@ -49,9 +48,9 @@ export type VisibleNavItem = NavItem & { badge: boolean };
  *
  * `staffOnly` is the sidebar's whole share of the access rule: **delivery data is open,
  * money is not** (ADR-0004). The Perjadin list and detail stay open, because a professor
- * gets a money-free variant of both and needs it to file a Perjadin Evaluation. Cerita is
- * Staff-only for a different reason: publishing is (ADR-0008), and a link to a screen
- * that will refuse you is worse than no link. Arranging delivery — Rencanakan Perjadin and
+ * gets a money-free variant of both and needs it to file a Perjadin Evaluation. A Staff-only link is
+ * hidden from anyone else because a link to a screen that will refuse you is worse than no link.
+ * Arranging delivery — Rencanakan Perjadin and
  * Jadwalkan Sesi Daring — is Staff-only too (the surface list, #9/#70), but those two create-actions
  * are no longer sidebar entries: each is a Staff-only button on its list page (`/perjadin`,
  * `/sesi-daring`) instead (#294), so the sidebar shows only the always-open list links.
@@ -114,7 +113,6 @@ const NAV: NavItem[] = [
   { href: "/perjadin", label: "Perjadin", icon: Plane, staffOnly: false },
   { href: "/sesi-daring", label: "Sesi Daring", icon: ListVideo, staffOnly: false },
   { href: "/feedback", label: "Feedback", icon: MessageSquare, staffOnly: false },
-  { href: "/cerita", label: "Cerita", icon: Newspaper, staffOnly: true },
   { href: "/sekolah", label: "Direktori Sekolah", icon: School, staffOnly: false },
   { href: "/kelompok-sekolah", label: "Kelompok Sekolah", icon: Boxes, staffOnly: false },
   { href: "/orang", label: "Orang", icon: Users, staffOnly: true, administratorOnly: true },

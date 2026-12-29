@@ -29,8 +29,7 @@ export default function Page() {
           </p>
           <p>
             Situs ini adalah jendela publik program: cakupan Sekolah dan Cluster yang menjadi
-            sasaran, capaian penyelenggaraan seiring berjalannya waktu, serta cerita dari lapangan
-            dan Final Project yang dihasilkan Project Team.
+            sasaran, serta capaian penyelenggaraan seiring berjalannya waktu.
           </p>
         </Prose>
       </div>

@@ -1,8 +1,6 @@
 import { deriveDashboard } from "-/app/(app)/dashboard-derive";
 import { GET as deliveryRoute } from "-/app/api/aggregates/delivery/route";
 import { GET as scopeRoute } from "-/app/api/aggregates/scope/route";
-import { GET as storyRoute } from "-/app/api/aggregates/stories/[slug]/route";
-import { GET as storiesRoute } from "-/app/api/aggregates/stories/route";
 import { GET as summaryRoute } from "-/app/api/unified-dashboard/summary/route";
 import { config as proxyConfig } from "-/proxy";
 import { db, schema } from "@sugt/db";
@@ -106,8 +104,6 @@ describe("the Unified Dashboard gate", () => {
 
     expect((await scopeRoute(jwt())).status).toBe(401);
     expect((await deliveryRoute(jwt())).status).toBe(401);
-    expect((await storiesRoute(jwt())).status).toBe(401);
-    expect((await storyRoute(jwt(), { params: Promise.resolve({ slug: "x" }) })).status).toBe(401);
   });
 
   it("is not opened by a signed-in browser session", async () => {

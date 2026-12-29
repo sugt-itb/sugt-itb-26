@@ -1,6 +1,6 @@
 /**
- * The pure core of the theme toggle, with no React and no DOM, so it is tested the way
- * `deriveToolbarState` is — by asserting on values, never by mounting a component.
+ * The pure core of the theme toggle, with no React and no DOM, so it is tested by asserting on values,
+ * never by mounting a component.
  *
  * The toggle is one button that rotates **Light ⇄ Dark** — two states, no "System" (the
  * provider sets `enableSystem={false}`, so the stored `theme` is always concrete). `nextTheme`

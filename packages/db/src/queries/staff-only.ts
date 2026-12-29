@@ -106,7 +106,7 @@ export function isNotStaffError(error: unknown): error is NotStaffError {
  * [#24](https://github.com/mafiefa02/sugt/issues/24).
  *
  * It takes a `Person` rather than a `Caller` because the union's other two arms are
- * refused by the signature: `ServiceCaller` reads the three aggregate payloads and
+ * refused by the signature: `ServiceCaller` reads the two aggregate payloads and
  * `ParticipantToken` reads nothing at all, so neither can be handed to a money query
  * in the first place. Narrowing the union here instead would make the arm a runtime
  * shape check, which is what three named types exist to avoid.
