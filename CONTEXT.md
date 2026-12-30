@@ -104,9 +104,9 @@ _Avoid_: Jadwal, test schedule
 How much of the Programme a **School** has done: its delivered **Sessions**, plus one unit each for its **Pretest** and **Posttest**, out of 10 ([ADR-0031](./docs/adr/0031-pretest-posttest-completion-is-tracked-as-delivery-not-outcomes.md)). A unit is all-or-nothing: it counts only once all four of that kind's boxes are ticked. The internal tool measures progress by it, per School and across the Programme, and the School figures add up to the Programme's ([#540](https://github.com/sugt-itb/sugt-itb-26/issues/540)). The public site does not use it: it counts delivered **Sessions** out of eight.
 _Avoid_: Sesi terlaksana for this figure (tests aren't Sessions)
 
-**Jadwal**:
-The Programme's **activity schedule** — which School has which activity, and on which date, across the term. It is authored and kept by DITSAMA **outside the tool**, and the **Kalender** month view reads it rather than the tool owning it: the Jadwal is that calendar's single source of truth, not a record the tool creates ([ADR-0033](./docs/adr/0033-kalender-schedule-is-a-link-shared-google-sheet.md)).
-_Avoid_: Kalender (that is the on-screen month view; the Jadwal is the schedule it renders)
+**Kalender**:
+The internal tool's **month view** of the Programme's **Sessions** and **Assessment Dates**: which School has what on which day ([ADR-0068](./docs/adr/0068-kalender-reads-the-apps-own-data.md)). It **stores nothing of its own**, so correcting a Session or an Assessment Date corrects the Kalender. Cancelled Sessions are not on it.
+_Avoid_: Jadwal, schedule (nothing is planned on the Kalender; it shows what is recorded elsewhere)
 
 ### People and travel
 

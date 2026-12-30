@@ -64,6 +64,7 @@ list below exists so nobody later "completes" the schema by adding the rest.
 | Blok, Budget Line, Expenditure, the LPJ workbook             | Not stored. Finance's LPJ workbook is their source; `/keuangan` reads a link-shared copy of it on every request. Only the pointer to it is stored, in `keuangan_source` (ADR-0064, ADR-0066). |
 | Report deadline                                              | None. The Report is neither filed nor due (ADR-0055, #489), so no deadline is stored or derived.                                                                                              |
 | Pimpinan View                                                | Not stored. A browser session cookie, applied where the Person is resolved; `person` and `person_grant` do not change (ADR-0028, #624).                                                       |
+| Kalender                                                     | Not stored. The month view of `session` and `assessment_date`, read on every request (ADR-0068, #627).                                                                                        |
 | Aspect                                                       | Not a table and not a value. Every Aspect on all four evaluations is a **column**; `@sugt/domain` names each rubric.                                                                          |
 | Rating                                                       | Not a table. A Rating is one Aspect column on one row of an evaluation.                                                                                                                       |
 | Transaction category                                         | Not a table. A `text` column on `transaction`, CHECKed against a closed set — see [Money](#money).                                                                                            |
@@ -551,19 +552,18 @@ calendar day, not an instant.
 a start time as well as a date, because a Perjadin reaching several Schools teaches at each at
 a different hour and an online Session is held at a moment somebody has to be told. The reason
 `held_on` is not a `timestamptz` survives that intact, and is why the time is stored beside the
-date rather than folded into it: **`starts_at` is wall-clock time local to the School**, and the
-zone that makes it meaningful is `province.time_zone`, reached through `school.province_code`.
+date rather than folded into it: **an offline Session's `starts_at` is wall-clock time local to the
+School**, and the zone that makes it meaningful is `province.time_zone`, reached through
+`school.province_code`.
 A `timestamptz` would store an instant, which means every write converts on the way in and every
 read converts on the way out, and any reader who forgets is silently wrong by up to two hours.
 A bare `time` says 09:00 and means 09:00 to the people in the room.
 
-**Both modes, and always the School's local time.** For an offline Session that is uncontentious
-— the Group is standing in the building. For an online one it is a choice: the School is in WIT
-and the professor is in Bandung on WIB, so the same Session is 09:00 to one and 07:00 to the
-other. The stored number is the School's, so that `starts_at` means one thing regardless of
-`mode` and nobody has to check a sibling column to know how to read it. **The conversion is a
-rendering concern**: a Session's time is shown with its zone attached — "09:00 WIT" — and screens
-read by Bandung-based Staff show the WIB equivalent alongside it when the School is not on WIB.
+**An online Session's times are always WIB** (#283), wherever the School is, because one Zoom host in
+WIB runs online delivery. So `mode` decides how `starts_at` is read, and a query that returns both modes
+returns the zone with the time (`sessionTimeZoneExpr` in `packages/db`). **The conversion is a rendering
+concern**: a Session's time is shown with its zone attached — "09:00 WIT" — and screens read by
+Bandung-based Staff show the WIB equivalent alongside it when an offline Session's School is not on WIB.
 Nothing stores the second number.
 
 `starts_at` is NOT NULL. It is affordable because no Session exists yet in any live database, and
@@ -575,8 +575,8 @@ online Sessions existed in a populated database, so unlike `starts_at` the one-o
 affordance is spent — a strict column would fail the migration against rows with no value and no
 backfill. So it is nullable with only a range CHECK (`ends_at is null or ends_at > starts_at`), and
 "required for an online Session" is enforced on the write path (`arrangeOnlineSession` /
-`updateOnlineSession` and the form guard). It is a wall-clock `time` local to the School exactly like
-`starts_at`. Offline rows leave it null and pass the CHECK.
+`updateOnlineSession` and the form guard). It is a wall-clock `time` in WIB, like an
+online Session's `starts_at`. Offline rows leave it null and pass the CHECK.
 
 **The two `pengajar_*` columns are online-required, enforced both ways (#318).** An online Session
 carries `pengajar_siswa_name` and `pengajar_gtk_ms_name` — one Narasumber for the Siswa cohort and one

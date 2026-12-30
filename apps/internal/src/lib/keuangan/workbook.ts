@@ -26,9 +26,9 @@ import { type BlokSlug, LPJ_TABS, lpjTab, type LpjTabSlug } from "./tabs";
 /**
  * **The `/keuangan` reader: Finance's LPJ workbook, read as one `.xlsx` export** (#600, ADR-0066).
  * Finance keeps working in their Google Sheet; `/keuangan` reads a link-shared **copy** of it on every
- * request, and nothing from it is stored. It is ADR-0033's `/kalender` route again — a plain `fetch`,
- * no credentials, no Google API — but of the whole workbook at once, as `.xlsx`, parsed with
- * `read-excel-file` (ADR-0065's dependency). What that package does not report, this reads from the
+ * request, and nothing from it is stored. It is the route ADR-0033 took for `/kalender`, before
+ * ADR-0068 replaced it there: a plain `fetch`, no credentials, no Google API. It differs in reading the
+ * whole workbook at once, as `.xlsx`, parsed with `read-excel-file` (ADR-0065's dependency). What that package does not report, this reads from the
  * file's XML itself (`-/lib/xlsx-parts`): a cell's hyperlink (the evidence links to Drive files), an
  * error value such as `#REF!`, which cells are merged, and whether a tab is hidden. A formula cell is its cached value.
  *
@@ -211,8 +211,7 @@ async function cappedBody(response: Response): Promise<Uint8Array | null> {
 
 /**
  * Fetch and read the LPJ workbook. The URL is built **only** from the source's id — pasted text is
- * never fetched — and `cache: "no-store"` reads the live copy on every request, as `fetchJadwal`
- * does. A network error, a timeout, a non-2xx, an HTML answer (the sign-in page a copy that is not
+ * never fetched — and `cache: "no-store"` reads the live copy on every request. A network error, a timeout, a non-2xx, an HTML answer (the sign-in page a copy that is not
  * link-shared serves), a body that is no zip, or one over {@link MAX_WORKBOOK_BYTES} fails the read.
  */
 export async function fetchLpjWorkbook(source: KeuanganSource): Promise<LpjWorkbookResult> {

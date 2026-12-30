@@ -189,7 +189,18 @@ export function formatSessionStartTime(time: string, zone: TimeZone): string {
 }
 
 /**
- * The same, followed by the WIB equivalent where the School is not on WIB —
+ * When a Session starts, as minutes after midnight **WIB on its own date** — what orders Sessions in
+ * different Time Zones by when they actually happen. It does not wrap: 00:30 WIT is -90, since it is
+ * still the evening before in WIB.
+ */
+export function sessionStartInWibMinutes(time: string, zone: TimeZone): number {
+  return (
+    wallClockToMinutes(time) - (TIME_ZONE_OFFSET_HOURS[zone] - TIME_ZONE_OFFSET_HOURS.WIB) * 60
+  );
+}
+
+/**
+ * `formatSessionStartTime`, followed by the WIB equivalent where the School is not on WIB —
  * `"09:00 WIT · 07:00 WIB"` — so a reader in Jakarta knows when the Session actually is.
  * On WIB it is just `formatSessionStartTime`, since the equivalent would repeat it.
  *
@@ -199,9 +210,7 @@ export function formatSessionStartTime(time: string, zone: TimeZone): string {
 export function formatSessionStartTimeWithWib(time: string, zone: TimeZone): string {
   const local = formatSessionStartTime(time, zone);
   if (zone === "WIB") return local;
-  const wibMinutes =
-    wallClockToMinutes(time) - (TIME_ZONE_OFFSET_HOURS[zone] - TIME_ZONE_OFFSET_HOURS.WIB) * 60;
-  return `${local} · ${minutesToHhMm(wibMinutes)} WIB`;
+  return `${local} · ${minutesToHhMm(sessionStartInWibMinutes(time, zone))} WIB`;
 }
 
 /** A Postgres `time` value the Indonesian way, with a dot: `"08.00"`. No zone. */

@@ -1,25 +1,24 @@
-import { fetchJadwal } from "-/lib/jadwal-sheet";
 import { requirePerson } from "-/lib/person";
+import { kalenderData } from "@sugt/db/queries";
 import type { Metadata } from "next";
 
 import { KalenderCalendar } from "./kalender-calendar";
+import { deriveKalender } from "./kalender-derive";
 
 export const metadata: Metadata = { title: "Kalender" };
 
 /**
- * **Kalender** — a dedicated, full-width month view of the Programme's activity schedule: which
- * School has what on which day, drawn live from the "Jadwal" Google Sheet via `fetchJadwal` (#258),
- * not the database. Each day shows one neutral pill per School with a cell that day; clicking a day
- * opens a detail panel (a right-side aside on desktop, a bottom drawer on mobile) listing each
- * School and its verbatim schedule text.
+ * **Kalender** — a dedicated, full-width month view of which School has what on which day: the
+ * Sessions that are not cancelled, and each School's Pretest and Posttest days (#627, ADR-0068). Each
+ * day shows one neutral pill per activity; clicking a day opens a detail panel (a right-side aside on
+ * desktop, a bottom drawer on mobile) listing each one with its label, its time and, for a Session, a
+ * link to its page.
  *
- * **`force-dynamic`** so the sheet is re-read on every visit and refresh — the schedule changes and
- * a stale cache would show the wrong day. If the fetch fails (the sheet's share was tightened, say),
- * the data layer returns its typed failure and the page renders the calendar with an inline error
- * banner and empty cells rather than a 500.
+ * **`force-dynamic`** so the rows are re-read on every visit and refresh: a Session moved or cancelled
+ * a moment ago is right on the next one.
  *
- * Reading is open to any signed-in Person, so the page only calls `requirePerson()` for the shell's
- * sign-in gate and takes no money or Grant decision. `today` is the **WIB** calendar date — the
+ * Reading is open to any signed-in Person, so the page calls `requirePerson()` for the caller the
+ * query takes and makes no Grant decision. `today` is the **WIB** calendar date — the
  * Programme's zone — so the grid seeds and highlights on the same day the rest of the app turns over
  * on.
  *
@@ -34,10 +33,10 @@ export const metadata: Metadata = { title: "Kalender" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  await requirePerson();
+  const caller = await requirePerson();
   // `en-CA` formats as `YYYY-MM-DD`; `Asia/Jakarta` pins it to WIB so the grid seeds the right month.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
-  const result = await fetchJadwal();
+  const schedule = deriveKalender(await kalenderData(caller));
 
   return (
     // No page header — item 1 of #278 reclaims the vertical space. `lg:h-dvh` + `lg:overflow-hidden`
@@ -45,8 +44,7 @@ export default async function Page() {
     // below `lg` this stays a plain document-scrolling column.
     <div className="flex min-h-full flex-col px-4 py-6 sm:px-7 lg:h-dvh lg:min-h-0 lg:overflow-hidden">
       <KalenderCalendar
-        schedule={result.ok ? result.schedule : {}}
-        error={result.ok ? null : result.error}
+        schedule={schedule}
         today={today}
       />
     </div>

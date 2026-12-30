@@ -20,6 +20,12 @@ export const ASSESSMENT_COLUMNS: readonly AssessmentColumn[] = STREAMS.flatMap((
   PRETEST_PARTICIPANT_TYPES.map((participantType) => ({ stream, participantType })),
 );
 
+/** The stream's on-screen label — English in code (`Stream`), Indonesian on screen: `Research` → "Riset". */
+export const STREAM_DISPLAY = { STEM: "STEM", Research: "Riset" } as const satisfies Record<
+  Stream,
+  string
+>;
+
 /** A column's stable React key — `stream|participantType`, independent of any School. */
 export function columnKey(column: AssessmentColumn): string {
   return `${column.stream}|${column.participantType}`;
