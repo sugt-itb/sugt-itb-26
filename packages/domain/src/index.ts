@@ -325,8 +325,8 @@ export const PERJADIN_ROLE_LABELS: Record<Role, string> = {
  *   any grant check without holding that grant's own row.
  * - **Perjadin Editor** — plans a Perjadin and writes every Perjadin, not only those whose Group the
  *   Person is in (ADR-0047, ADR-0048).
- * - **Daring Editor** — `/pretest`, `/posttest` and the online Sessions: recording, editing,
- *   deleting, Tandai terlaksana and Batalkan Sesi on one.
+ * - **Daring Editor** — `/pretest` and `/posttest`, their boxes and their dates, and the online
+ *   Sessions: recording, editing, deleting, Tandai terlaksana and Batalkan Sesi on one.
  * - **Dashboard Editor** — writes the Persiapan Program tab's Preparation Cards, and **implies
  *   Dashboard Viewer** (`GRANT_IMPLIED_BY`, beside `hasGrant`).
  * - **Dashboard Viewer** — may read the Dashboard, and nothing more. A Pimpinan never holds it —

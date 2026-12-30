@@ -1,8 +1,11 @@
 import { setPimpinanViewAction } from "-/app/(app)/pimpinan-view-actions";
+import { setPosttestDatesAction } from "-/app/(app)/posttest/actions";
+import { setPretestDatesAction } from "-/app/(app)/pretest/actions";
 import SessionPage from "-/app/(app)/sesi/[id]/page";
 import { getPerson, pimpinanViewSwitch, requirePerson, resolvePerson } from "-/lib/person";
 import { PIMPINAN_VIEW_COOKIE } from "-/lib/pimpinan-view";
 import {
+  assessmentDates,
   createSubCluster,
   deleteTransaction,
   fileSessionRecord,
@@ -223,6 +226,24 @@ describe("the server, while the view is on", () => {
     for (const [name, write] of Object.entries(writes)) {
       expect(await thrownBy(write(real)), name).toBeNull();
     }
+  });
+
+  it("refuses the test-date Server Actions called directly", async () => {
+    const { id } = await signIn("Staff", ["Administrator"]);
+    const { school } = await ownTrip(id);
+    vi.stubEnv("__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS", "1");
+    turnOnByHand();
+
+    const input = {
+      schoolId: school.id,
+      dates: [{ stream: "STEM", heldOn: "2026-09-18" }],
+    } as const;
+    for (const save of [setPretestDatesAction, setPosttestDatesAction]) {
+      expect(await thrownBy(save({ ...input, dates: [...input.dates] }))).toMatchObject({
+        digest: FORBIDDEN,
+      });
+    }
+    expect(await assessmentDates(await requirePerson())).toEqual([]);
   });
 
   it("offers an Administrator who is the PIC no form for their own Session Record", async () => {

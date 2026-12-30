@@ -1,8 +1,7 @@
-import { STREAM_DISPLAY } from "-/app/(app)/_assessment/assessment-derive";
+import { ASSESSMENT_KIND_DISPLAY, STREAM_DISPLAY } from "-/app/(app)/_assessment/assessment-derive";
 import type { KalenderAssessmentDate, KalenderData, KalenderSession } from "@sugt/db/queries";
 import {
   ASSESSMENT_KINDS,
-  type AssessmentKind,
   formatSessionStartTimeWithWib,
   formatWallClockTime,
   sessionStartInWibMinutes,
@@ -30,11 +29,6 @@ export type KalenderEntry = {
 
 /** Each day's entries by ISO date (`YYYY-MM-DD`), in display order. A day with none has no key. */
 export type KalenderSchedule = Record<string, KalenderEntry[]>;
-
-const KIND_DISPLAY = { pretest: "Pretest", posttest: "Posttest" } as const satisfies Record<
-  AssessmentKind,
-  string
->;
 
 /** An entry with what its place in the day depends on. */
 type Placed = { entry: KalenderEntry; group: number; startsAt: number; id: string };
@@ -119,7 +113,7 @@ function placeTest({ schoolId, schoolName, kind, streams }: MergedTest): Placed 
     entry: {
       key: `${kind}|${schoolId}`,
       schoolName,
-      label: `${KIND_DISPLAY[kind]} ${names.join(" dan ")}`,
+      label: `${ASSESSMENT_KIND_DISPLAY[kind]} ${names.join(" dan ")}`,
       time: null,
       href: null,
     },

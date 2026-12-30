@@ -1,6 +1,11 @@
-import type { AssessmentCompletion, AssessmentCluster, AssessmentSchool } from "@sugt/db/queries";
+import type {
+  AssessmentCompletion,
+  AssessmentCluster,
+  AssessmentSchool,
+  SetAssessmentDatesInput,
+} from "@sugt/db/queries";
 import { PRETEST_PARTICIPANT_TYPES, STREAMS } from "@sugt/domain";
-import type { PretestParticipantType, Stream } from "@sugt/domain";
+import type { AssessmentKind, PretestParticipantType, Stream } from "@sugt/domain";
 
 /**
  * **The `/pretest` and `/posttest` grid's pure seam** (tickets #247, #578). Grouping the
@@ -25,6 +30,12 @@ export const STREAM_DISPLAY = { STEM: "STEM", Research: "Riset" } as const satis
   Stream,
   string
 >;
+
+/** An assessment kind's on-screen name. */
+export const ASSESSMENT_KIND_DISPLAY = {
+  pretest: "Pretest",
+  posttest: "Posttest",
+} as const satisfies Record<AssessmentKind, string>;
 
 /** A column's stable React key — `stream|participantType`, independent of any School. */
 export function columnKey(column: AssessmentColumn): string {
@@ -58,6 +69,12 @@ export type AssessmentBoxInput = {
   participantType: PretestParticipantType;
   done: boolean;
 };
+
+/**
+ * What the Ubah tanggal dialog sends: one School's whole list for the page's test. No `kind`, for the
+ * same reason.
+ */
+export type AssessmentDatesInput = Omit<SetAssessmentDatesInput, "kind">;
 
 /** One Cluster with the Schools that survived the search filter, in name order. */
 export type AssessmentClusterGroup = {

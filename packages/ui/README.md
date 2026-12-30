@@ -122,7 +122,7 @@ each row was added, then cropped its own title and buttons once it outgrew the s
   `DialogFooter` at the bottom, and the fields inside **`DialogBody`**, the only part that scrolls.
   `DialogBody` belongs to `panel` only — its edge-to-edge margins assume the panel's padding.
   Used by the Dashboard's Persiapan card editor, the Persiapan checklist,
-  Catatan Sesi, Tambah/Ubah Sesi, Ubah Group, Ubah Sesi daring and Lihat Grafik.
+  Catatan Sesi, Tambah/Ubah Sesi, Ubah Group, Ubah Sesi daring, Ubah tanggal Pretest/Posttest and Lihat Grafik.
 
 Inside a panel, short fields may sit two or three to a row from `sm` up, and a row holding several controls
 wraps rather than spilling sideways. A panel never takes its own `max-h-*` or `overflow-*` — the
