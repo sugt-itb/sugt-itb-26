@@ -83,3 +83,10 @@ The public site and `/api/aggregates/delivery` are unchanged and still count Ses
 
 The line above saying only `pretest` is surfaced no longer holds as written: Detail Sekolah shows
 "Posttest n/4", which reads 0 until something enters a posttest. Nothing here can enter one yet.
+
+## Amendment (2026-12-30): dates are stored, in their own table
+
+The days on which a School has its Pretest and Posttest are now stored, in `assessment_date`
+([ADR-0068](./0068-kalender-reads-the-apps-own-data.md), [#626](https://github.com/sugt-itb/sugt-itb-26/issues/626)).
+A completion is still a bare tuple with no date: the two are independent, and dates change no progress
+figure.

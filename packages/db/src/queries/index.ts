@@ -119,6 +119,13 @@ export {
   type SetAssessmentCompletionResult,
 } from "./assessment-completion";
 export {
+  assessmentDates,
+  setAssessmentDates,
+  type AssessmentDate,
+  type SetAssessmentDatesInput,
+  type SetAssessmentDatesResult,
+} from "./assessment-dates";
+export {
   assessmentEditorData,
   type AssessmentCluster,
   type AssessmentEditorData,

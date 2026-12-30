@@ -96,6 +96,10 @@ _Avoid_: score, result, mark (a Pretest completion is that it happened, not how 
 **Posttest**:
 The counterpart to a **Pretest**, administered after the teaching, on the same grain and the same delivery-not-outcome footing. Its completions share the `assessment_completion` table (`kind = 'posttest'`), and a **Daring Editor** enters them on `/posttest` (ADR-0031).
 
+**Assessment Date**:
+A day on which a **School** has its **Pretest** or its **Posttest** for one **Stream**; the UI terms are _Tanggal Pretest_ and _Tanggal Posttest_ ([ADR-0068](./docs/adr/0068-kalender-reads-the-apps-own-data.md)). A School may have several for one test and Stream. It carries no time and does not split Siswa from GTK-MS. It is **independent of completion**: a date ticks no box, a box needs no date, and dates never change **Kegiatan terlaksana**. Set by a **Daring Editor**; anyone signed in can read it.
+_Avoid_: Jadwal, test schedule
+
 **Kegiatan terlaksana**:
 How much of the Programme a **School** has done: its delivered **Sessions**, plus one unit each for its **Pretest** and **Posttest**, out of 10 ([ADR-0031](./docs/adr/0031-pretest-posttest-completion-is-tracked-as-delivery-not-outcomes.md)). A unit is all-or-nothing: it counts only once all four of that kind's boxes are ticked. The internal tool measures progress by it, per School and across the Programme, and the School figures add up to the Programme's ([#540](https://github.com/sugt-itb/sugt-itb-26/issues/540)). The public site does not use it: it counts delivered **Sessions** out of eight.
 _Avoid_: Sesi terlaksana for this figure (tests aren't Sessions)
@@ -180,7 +184,7 @@ The **Grant** that lets a **Staff** Person **plan a Perjadin** ([ADR-0047](./doc
 _Avoid_: Editor (the Grant split in three; say which)
 
 **Daring Editor**:
-The **Grant** that lets a **Staff** Person **record, edit and delete online Sessions**, and mark one delivered or cancel it ([ADR-0047](./docs/adr/0047-planning-a-perjadin-and-online-sessions-need-the-editor-grant.md)), and keep **Pretest** and **Posttest** completion on `/pretest` and `/posttest`. It does not read the Dashboard ([ADR-0052](./docs/adr/0052-editor-splits-into-perjadin-daring-and-dashboard-editor.md)).
+The **Grant** that lets a **Staff** Person **record, edit and delete online Sessions**, and mark one delivered or cancel it ([ADR-0047](./docs/adr/0047-planning-a-perjadin-and-online-sessions-need-the-editor-grant.md)), keep **Pretest** and **Posttest** completion on `/pretest` and `/posttest`, and set **Assessment Dates**. It does not read the Dashboard ([ADR-0052](./docs/adr/0052-editor-splits-into-perjadin-daring-and-dashboard-editor.md)).
 _Avoid_: Editor (the Grant split in three; say which)
 
 **Dashboard Editor**:
@@ -293,6 +297,7 @@ _Avoid_: output, deliverable, capstone
 - A **School** receives **six online Sessions**, the same for every **School** — several may fall on one day ([ADR-0058](./docs/adr/0058-a-school-may-hold-several-online-sessions-on-one-day.md)), and they are no longer split by **Stream** ([ADR-0034](./docs/adr/0034-online-sessions-are-no-longer-single-stream.md)). It also receives **two offline Sessions** — the two Luring Sesi ([#195](https://github.com/mafiefa02/sugt/issues/195), down from four) — though a **Perjadin** may hold several at one **School** in a single trip (capped at ten per **School** per trip as a safety ceiling, never reached in practice)
 - A **Session** exists only once arranged, and is then either delivered or cancelled
 - A **School**'s Session progress is delivered **Sessions** against that fixed number, and its **Kegiatan terlaksana** adds its **Pretest** and **Posttest** units; a cancelled **Session** counts for nothing but stays visible as an attempt that failed
+- A **School** has any number of **Assessment Dates** for its **Pretest** and its **Posttest**, each for one **Stream**; none of them counts towards its progress
 - A **Perjadin** carries exactly one **Group** and has exactly one **PIC**
 - A **Group** exists for one **Perjadin** only — no **Cluster** has a standing team
 - A **Group** contains one **PIC** and up to ten other **Staff**, and nothing else; its minimum is just the **PIC**. **Teaching Team** are trip-scoped names recorded on the **Perjadin**, not **Group** members, and **Pimpinan** who join are recorded on the **Sessions** they attended but do not travel as working members

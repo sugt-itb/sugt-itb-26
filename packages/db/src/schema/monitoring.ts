@@ -133,3 +133,34 @@ export const assessmentCompletion = pgTable(
     check("assessment_completion_kind_check", sql`${t.kind} in ('pretest', 'posttest')`),
   ],
 );
+
+/**
+ * **Assessment Dates** — the days on which a School has its Pretest or its Posttest for one Stream, at
+ * the grain **(School × kind × Stream × date)** (#626,
+ * [ADR-0068](../../../../docs/adr/0068-kalender-reads-the-apps-own-data.md)). A School may have several
+ * for one test and Stream. No time, and no Siswa/GTK-MS split.
+ *
+ * **Independent of `assessment_completion`, and kept apart from it for that reason.** A date ticks no
+ * box and a tick needs no date, so neither table reads the other, and dates never change a progress
+ * figure.
+ *
+ * The two CHECKs mirror `STREAMS` and `ASSESSMENT_KINDS`, as they do above. Migration 0064 loaded the
+ * dates the Programme already had, once.
+ */
+export const assessmentDate = pgTable(
+  "assessment_date",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => school.id, { onDelete: "cascade" }),
+    stream: text("stream").$type<Stream>().notNull(),
+    kind: text("kind").$type<AssessmentKind>().notNull(),
+    heldOn: date("held_on").notNull(),
+  },
+  (t) => [
+    unique("assessment_date_day_key").on(t.schoolId, t.kind, t.stream, t.heldOn),
+    check("assessment_date_stream_check", sql`${t.stream} in ('STEM', 'Research')`),
+    check("assessment_date_kind_check", sql`${t.kind} in ('pretest', 'posttest')`),
+  ],
+);
