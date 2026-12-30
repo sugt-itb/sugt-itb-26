@@ -1,7 +1,9 @@
 "use client";
 
 import { AppBrand } from "-/components/app-brand";
+import { PIMPINAN_VIEW_LABEL } from "-/components/pimpinan-view-switch";
 import { ThemeToggle } from "-/components/theme-toggle";
+import { Badge } from "@sugt/ui/components/badge";
 import { Button } from "@sugt/ui/components/button";
 import {
   Sheet,
@@ -18,7 +20,9 @@ import { useEffect, useState } from "react";
  * The shell's phone header: a top bar carrying the brand (`AppBrand` — logomark and "SUGT ITB
  * Internal") on the left, and the theme toggle beside a hamburger on the right (#127) — shown only
  * below `md` (`md:hidden`). At `md` and up it is gone and the fixed sidebar in `AppShell` is what
- * renders, its theme control being the footer's Mode Gelap row (#358).
+ * renders, its theme control being the footer's Mode Gelap row (#358). While Tampilan Pimpinan is on
+ * a badge says so before the toggle (#624), since the switch itself is inside the closed drawer; at
+ * 360px it keeps its width and the wordmark truncates.
  *
  * The hamburger opens the drawer, whose contents are handed in as `children`: the same
  * `SidebarBody` the desktop `<aside>` renders, so the two never drift. That body is a
@@ -34,7 +38,13 @@ import { useEffect, useState } from "react";
  * state, so `closeOnLinkTap` covers that case by delegation instead — any tap that
  * lands on a link is navigation intent.
  */
-function AppShellMobileBar({ children }: { children: React.ReactNode }) {
+function AppShellMobileBar({
+  pimpinanViewOn,
+  children,
+}: {
+  pimpinanViewOn: boolean;
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -56,7 +66,8 @@ function AppShellMobileBar({ children }: { children: React.ReactNode }) {
           control is reachable from the top bar so a phone user need not open the drawer to
           change it (#127); on desktop it is the sidebar footer's Mode Gelap row instead (or, on the
           collapsed rail, its theme button — #359), and the drawer shows no theme control. */}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        {pimpinanViewOn && <Badge>{PIMPINAN_VIEW_LABEL}</Badge>}
         <ThemeToggle />
 
         <Sheet

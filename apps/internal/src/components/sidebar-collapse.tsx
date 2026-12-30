@@ -1,9 +1,11 @@
 "use client";
 
 import { AppBrand, Logomark } from "-/components/app-brand";
+import { PIMPINAN_VIEW_LABEL, PimpinanViewRailButton } from "-/components/pimpinan-view-switch";
 import { sidebarStateCookie, type SidebarState } from "-/components/sidebar-state";
 import { themeToggleLabel } from "-/components/theme-cycle";
 import { ThemeToggle } from "-/components/theme-toggle";
+import type { PimpinanView } from "-/lib/pimpinan-view";
 import { Avatar, AvatarFallback } from "@sugt/ui/components/avatar";
 import { Button } from "@sugt/ui/components/button";
 import {
@@ -201,24 +203,32 @@ function RailThemeToggle() {
 }
 
 /**
- * The collapsed rail's footer, stacked: the theme button, a border, the avatar, and sign-out beneath
- * it — each tooltipped, so sign-out stays reachable without expanding (#119, #122). `SidebarBody`
+ * The collapsed rail's footer, stacked: an Administrator's Tampilan Pimpinan button (#624), the theme
+ * button, a border, the avatar, and sign-out beneath it — each tooltipped, so sign-out stays
+ * reachable without expanding (#119, #122). `SidebarBody`
  * shows it only inside a collapsed aside. The avatar is focusable — a tab stop that does nothing
  * else — because #359 asks for its tooltip (the Person's name, which the rail no longer prints) on
  * keyboard focus as well as hover; `role="img"` with `aria-label` gives a screen reader the same
  * name.
  */
 function RailFooter({
+  pimpinanView,
   personName,
   initials,
   footerAction,
 }: {
+  pimpinanView: Pick<PimpinanView, "available" | "on">;
   personName: string;
   initials: string;
   footerAction?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col items-center gap-3 py-3">
+      {pimpinanView.available && (
+        <RailTooltip label={PIMPINAN_VIEW_LABEL}>
+          <PimpinanViewRailButton on={pimpinanView.on} />
+        </RailTooltip>
+      )}
       <RailThemeToggle />
       <div className="w-8 border-t border-sidebar-border" />
       <RailTooltip

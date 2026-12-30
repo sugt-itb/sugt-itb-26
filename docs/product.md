@@ -139,6 +139,28 @@ under the line's receipts. Until it is over, the popup cannot be closed (its clo
 disabled, and Esc and a click outside do nothing), its fields are disabled,
 and reloading or closing the tab asks first. Then everything unlocks and the usual result shows.
 
+### Tampilan Pimpinan — an Administrator sees the app as a Pimpinan
+
+**Only an Administrator has the switch** (#624). It sits in the sidebar's footer, directly above Mode
+Gelap, as a row labelled **Tampilan Pimpinan**; on the collapsed sidebar it is an icon button above the
+theme button, filled while on; and on a phone it is in the drawer, with a small "Tampilan Pimpinan"
+badge in the top bar while it is on. Everyone else sees nothing, not a disabled control.
+
+**While it is on, the whole app treats them as a Pimpinan**: the sidebar, pages, exports and buttons,
+and the server refuses the writes it refuses a Pimpinan. What a Pimpinan can do stays available, such as
+issuing a feedback QR and opening Lihat arsip. They stay themselves: their own name shows, with
+"Pimpinan" under it. Nothing is stored about it and the Log has no entry.
+
+**Switching keeps the page**, filters included. Turning it on from a page a Pimpinan cannot open —
+`/pendamping`, `/pretest`, `/posttest`, `/orang`, `/log`, `/pengaturan`, `/perjadin/baru`,
+`/perjadin/pengaturan` or `/sesi-daring/baru` — lands on `/` instead. Opening one of those by its
+address while it is on answers as it does for a Pimpinan, and the 403's "Kembali ke Dashboard" leads
+back to the switch. Turning it off always stays on the page.
+
+**It lasts until it is turned off, the Person signs out, or the browser session ends**, and covers every
+tab of that browser. A tab opened before the switch keeps its old buttons until it reloads; saving from
+it answers 403. A browser set to restore its last session may keep it on after it is closed.
+
 ### Coverage view — the landing screen
 
 Every School with its delivered count, grouped by Cluster. Answers "where are we
