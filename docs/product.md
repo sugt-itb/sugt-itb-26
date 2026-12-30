@@ -293,10 +293,10 @@ the bottom on a phone:
 - **Cancelled Sessions are hidden.** A test's day shows whether or not its boxes are ticked.
 - **Upcoming Sesi daring do not appear**, because an online Session is recorded only after it happened.
 
-### Pretest and Posttest — which Schools have had each test
+### Pretest and Posttest — which Schools have had each test, and when
 
 `/pretest` and `/posttest` are where a Daring Editor records that a School's Pretest or Posttest was
-administered (#247, #578). The two screens are the same grid, and each shows and changes only its own
+administered (#247, #578), and keeps the days it is on (#628). The two screens are the same grid, and each shows and changes only its own
 test. They are separate pages because the tests fall at different points in the Programme: the Pretest
 before teaching, the Posttest after it.
 
@@ -305,13 +305,23 @@ before teaching, the Posttest after it.
 - **One row per School, under its Cluster's heading**, with four checkboxes: STEM · Siswa, STEM ·
   GTK-MS, Research · Siswa and Research · GTK-MS. **Cari sekolah** narrows the rows by School name, and
   a Cluster with no match disappears.
-- **Every tick saves at once.** There is no Simpan button. Un-ticking removes the record. If a save
+- **Every tick saves at once**, with no Simpan button. Un-ticking removes the record. If a save
   fails the box goes back and the page says so.
 - **A tick means the test was held, never how anyone did.** No score is asked for or stored.
 - **Neither test waits for anything.** A Posttest box can be ticked with no Pretest ticked and no
   Session delivered, on any date.
+- **A Tanggal column** follows the boxes: the School's dates for this test, one line per Stream, earliest
+  first — `STEM 2026-09-18, 2026-09-19`, or "—" for none — and an **Ubah** button.
+- **Ubah opens "Ubah tanggal Pretest"** (or Posttest) with a **STEM** and a **Riset** list, each with date
+  inputs, a remove button per date and **Tambah tanggal**. Nothing is saved until **Simpan**, and closing
+  any other way discards the changes. An empty input is ignored, but a half-filled
+  one stops the save. The same date twice in one Stream
+  blocks Simpan. Removing every date is allowed. If a save fails, the dialog stays open with what was
+  typed.
+- **Dates and boxes are independent.** Any date is allowed, past or future. Saving one ticks nothing,
+  ticking needs none, and dates change no progress figure.
 
-The Dashboard, `/sekolah` and Detail Sekolah read the same boxes.
+The Dashboard, `/sekolah` and Detail Sekolah read the same boxes. The dates appear on `/kalender`.
 
 ### Pendamping — your own trips
 
