@@ -5,7 +5,7 @@ import { PIMPINAN_VIEW_LABEL, PimpinanViewRailButton } from "-/components/pimpin
 import { sidebarStateCookie, type SidebarState } from "-/components/sidebar-state";
 import { themeToggleLabel } from "-/components/theme-cycle";
 import { ThemeToggle } from "-/components/theme-toggle";
-import type { PimpinanView } from "-/lib/pimpinan-view";
+import type { PimpinanViewSwitch } from "-/lib/pimpinan-view";
 import { Avatar, AvatarFallback } from "@sugt/ui/components/avatar";
 import { Button } from "@sugt/ui/components/button";
 import {
@@ -217,7 +217,7 @@ function RailFooter({
   initials,
   footerAction,
 }: {
-  pimpinanView: Pick<PimpinanView, "available" | "on">;
+  pimpinanView: PimpinanViewSwitch;
   personName: string;
   initials: string;
   footerAction?: React.ReactNode;

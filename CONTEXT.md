@@ -172,7 +172,7 @@ The **Grant** that administers Grants and People — an Administrator assigns an
 _Avoid_: admin, superuser, owner (it is a Grant a Staff Person holds, not a Role or an account tier)
 
 **Pimpinan View**:
-An **Administrator** seeing and using the internal app as a **Pimpinan** would, as themselves; the UI calls it _Tampilan Pimpinan_ ([#624](https://github.com/sugt-itb/sugt-itb-26/issues/624), [ADR-0028](./docs/adr/0028-grants-are-a-second-additive-access-axis.md)). While it is on, the Administrator can read and do exactly what a Pimpinan can, writes included: the server refuses what it refuses a Pimpinan. They keep their own name and never act as a particular Pimpinan. It is **not a Role, a Grant or a stored fact**: it lasts for one browser session, and the Person's Role and Grants do not change.
+An **Administrator** seeing and using the internal app as a **Pimpinan** would, as themselves; the UI calls it _Tampilan Pimpinan_ ([#624](https://github.com/sugt-itb/sugt-itb-26/issues/624), [ADR-0028](./docs/adr/0028-grants-are-a-second-additive-access-axis.md)). While it is on, the Administrator can read and do exactly what a Pimpinan can, writes included: the server refuses what it refuses a Pimpinan. They keep their own name and never act as a particular Pimpinan. It is **not a Role, a Grant or a stored fact**: it lives in a browser session cookie, and the Person's Role and Grants do not change.
 _Avoid_: impersonation, "login as", preview mode
 
 **Perjadin Editor**:

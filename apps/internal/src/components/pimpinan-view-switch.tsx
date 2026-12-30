@@ -29,7 +29,7 @@ function usePimpinanViewSwitch() {
 
 /**
  * The switch as a sidebar footer row (#624), in the style of `ThemeSwitchRow`: the whole row is the
- * `<label>`. Unlike that one it shows in the phone drawer too. Only an Administrator is given it;
+ * `<label>`, and `whitespace-nowrap` keeps it on one line while the rail widens. Unlike that one it shows in the phone drawer too. Only an Administrator is given it;
  * `AppShell` renders nothing for anyone else.
  */
 function PimpinanViewRow({ on }: { on: boolean }) {

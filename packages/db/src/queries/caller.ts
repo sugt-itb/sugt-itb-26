@@ -54,7 +54,8 @@ export type Caller =
  * as `role` is: resolution reads it once per request and hands it here, so a guard that takes a
  * `Person` has the grants in hand and stays synchronous (`hasGrant`/`requireGrant` in
  * `./staff-only.ts`). Grants are **Staff-only** — a Pimpinan resolves with an empty list because
- * the assign path refuses a non-Staff target — so a non-empty `grants` implies `role === "Staff"`,
+ * the assign path refuses a non-Staff target, and an Administrator with the Pimpinan View on because
+ * resolution sets theirs aside — so a non-empty `grants` implies `role === "Staff"`,
  * but the guard never trusts that implication: it asserts the role itself first.
  */
 export type Person = {
@@ -62,7 +63,7 @@ export type Person = {
   fullName: string;
   email: string;
   role: Role;
-  /** The Grants this Person holds, read at resolution. Empty for anyone with none — never `null`. */
+  /** The Grants this Person has for this request, read at resolution. Empty for anyone with none — never `null`. */
   grants: readonly Grant[];
 };
 

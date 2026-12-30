@@ -15,8 +15,9 @@ const PIMPINAN_VIEW_COOKIE = "pimpinan_view";
 const ON = "on";
 
 /**
- * What turning it on stores. **No `max-age` or `expires`**, so it is a session cookie: the view ends
- * with the browser session at the latest, and nobody finds it still on a week later.
+ * What turning it on stores. **No `max-age` or `expires`**, so it is a session cookie and the view
+ * ends with the browser session. A browser set to restore its last session may keep it; that is
+ * accepted (`docs/product.md`).
  */
 const PIMPINAN_VIEW_COOKIE_OPTIONS = { path: "/", sameSite: "lax" } as const;
 
@@ -37,6 +38,9 @@ type PimpinanView = {
   available: boolean;
   on: boolean;
 };
+
+/** What the switch needs: whether this viewer has it, and whether the view is on. */
+type PimpinanViewSwitch = Pick<PimpinanView, "available" | "on">;
 
 /**
  * **The rule.** An Administrator whose cookie is on is the same Person — own `id`, name and email —
@@ -88,4 +92,4 @@ export {
   PIMPINAN_VIEW_COOKIE_OPTIONS,
   pimpinanView,
 };
-export type { PimpinanView };
+export type { PimpinanView, PimpinanViewSwitch };

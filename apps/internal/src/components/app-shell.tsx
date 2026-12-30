@@ -4,7 +4,7 @@ import { PimpinanViewRow } from "-/components/pimpinan-view-switch";
 import { DesktopSidebar, RailFooter, SidebarHeader } from "-/components/sidebar-collapse";
 import type { SidebarState } from "-/components/sidebar-state";
 import { ThemeSwitchRow } from "-/components/theme-switch-row";
-import type { PimpinanView } from "-/lib/pimpinan-view";
+import type { PimpinanViewSwitch } from "-/lib/pimpinan-view";
 import { ROLE_LABELS, type Role } from "@sugt/domain";
 import { Avatar, AvatarFallback } from "@sugt/ui/components/avatar";
 
@@ -57,7 +57,7 @@ function AppShell({
   /** The desktop sidebar's state as the layout read it from its cookie. */
   sidebarState: SidebarState;
   /** The Tampilan Pimpinan switch (#624): whether this viewer has it, and whether it is on. */
-  pimpinanView: Pick<PimpinanView, "available" | "on">;
+  pimpinanView: PimpinanViewSwitch;
   /** Sign-out, once there is a session to end: the end of the profile row, or on the rail under the avatar. */
   footerAction?: React.ReactNode;
   children: React.ReactNode;
@@ -104,7 +104,7 @@ function AppShell({
  *
  * The footer is two rows for most people (#358), because one row held avatar, name, role, theme toggle and
  * sign-out and crowded the name. **Mode Gelap** (`ThemeSwitchRow`) sits above the profile row on
- * desktop only (`hidden md:block`): below `md` the drawer shows the profile row alone, since the
+ * desktop only (`hidden md:block`): below `md` the drawer leaves it out, since the
  * phone top bar already carries the theme toggle (#127) — one theme control per breakpoint. The
  * profile row is avatar, name over role, then `footerAction` (sign-out); the name truncates rather
  * than wrap or push sign-out off the row. An Administrator has a third row on top, **Tampilan
@@ -129,7 +129,7 @@ function SidebarBody({
   canViewKeuangan: boolean;
   canAdminister: boolean;
   driveNeedsAttention: boolean;
-  pimpinanView: Pick<PimpinanView, "available" | "on">;
+  pimpinanView: PimpinanViewSwitch;
   footerAction?: React.ReactNode;
 }) {
   return (

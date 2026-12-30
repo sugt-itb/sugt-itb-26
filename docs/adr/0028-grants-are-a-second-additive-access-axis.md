@@ -165,3 +165,5 @@ It is applied **where the Person is resolved** (`apps/internal/src/lib/person.ts
 guards above already take their answer from the Person they are handed, so one change there reaches every
 page, export and Server Action, and a page added later is covered without knowing the view exists. A
 check per page would be cosmetic wherever one was missed: the button hidden and the write still allowed.
+The one list to keep is of the pages a Pimpinan cannot open (`apps/internal/src/lib/pimpinan-view.ts`),
+which decides only where turning the view on lands, never what it allows.

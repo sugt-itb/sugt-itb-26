@@ -16,7 +16,7 @@ import { forbidden, redirect, RedirectType } from "next/navigation";
  *
  * A Server Action rather than a cookie written in the browser, because changing a cookie in one makes
  * Next drop its client router cache: no page rendered for the other view is shown again, going back
- * included. The redirect replaces the page it leaves, which would only answer 403 now.
+ * included. The redirect replaces the page it leaves, which refuses a Pimpinan.
  *
  * Turning on asks for the **real** Administrator Grant. Turning off is open to anyone: it can only
  * give a Person back what they already have.

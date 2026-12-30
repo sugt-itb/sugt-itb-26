@@ -4,7 +4,12 @@ import { cache } from "react";
 
 import { auth } from "./auth";
 import { findActivePersonByEmail, type Person } from "./invite-list";
-import { PIMPINAN_VIEW_COOKIE, pimpinanView, type PimpinanView } from "./pimpinan-view";
+import {
+  PIMPINAN_VIEW_COOKIE,
+  pimpinanView,
+  type PimpinanView,
+  type PimpinanViewSwitch,
+} from "./pimpinan-view";
 
 export type { Person };
 
@@ -94,7 +99,7 @@ export async function getPerson(): Promise<Person | null> {
  * is on, so asking that instead would make the switch vanish. For the signed-in layout and the
  * switch's Server Action only; everything else asks who the Person is and what they may do.
  */
-export async function pimpinanViewSwitch(): Promise<Pick<PimpinanView, "available" | "on">> {
+export async function pimpinanViewSwitch(): Promise<PimpinanViewSwitch> {
   const view = await currentView();
   return { available: view?.available ?? false, on: view?.on ?? false };
 }
