@@ -52,7 +52,8 @@ export type PretestParticipantType = (typeof PRETEST_PARTICIPANT_TYPES)[number];
  * The two assessments whose administration this tool tracks — whether a Pretest or Posttest was
  * *administered* to a cohort at a School (yes/no), never scores or outcomes (ADR-0031, reconciling
  * ADR-0009's "delivery, not outcomes"). `pretest` is entered on `/pretest` and `posttest` on
- * `/posttest` (#578). Values a column may hold, mirrored by `assessment_completion_kind_check`.
+ * `/posttest` (#578). Values a column may hold, mirrored by `assessment_completion_kind_check` and
+ * `assessment_date_kind_check`.
  */
 export const ASSESSMENT_KINDS = ["pretest", "posttest"] as const;
 export type AssessmentKind = (typeof ASSESSMENT_KINDS)[number];

@@ -439,7 +439,7 @@ and [ADR-0038](./adr/0038-offline-sessions-carry-no-stream-and-parallel-rooms-ar
 it off offline ones: the material taught in a Session is a combination of both Streams, not one, so
 there is nothing to record. Migration `0032` drops `stream` with `session_stream_check` and
 `session_offline_stream_not_null`, discarding the values. Stream survives where it does describe
-something — `group_member` and `assessment_completion` — just not on `session`.
+something — `group_member`, `assessment_completion` and `assessment_date` — just not on `session`.
 
 **Online Sessions have no uniqueness index**
 ([ADR-0058](./adr/0058-a-school-may-hold-several-online-sessions-on-one-day.md), amending
@@ -812,8 +812,6 @@ from `schools.length` at read time, matching every existing "X / 47" pattern (`a
 open to any signed-in Person; the one write (tick/un-tick) opens with `requireGrant(caller,
 "Daring Editor")` (ADR-0028, ADR-0052).
 
----
-
 ### Assessment Dates
 
 The days on which a School has its **Pretest** or **Posttest**, per Stream
@@ -851,6 +849,8 @@ are open to any signed-in Person. Nothing here is written to the Activity Log.
 **Migration 0064 loaded the dates the Programme already had, once**: 199 rows for the forty-seven Schools.
 It stops with an error if only some of those Schools exist, and loads nothing if none do. A new database
 is migrated before it is seeded, so it starts with no Assessment Dates.
+
+---
 
 ## The four evaluations
 

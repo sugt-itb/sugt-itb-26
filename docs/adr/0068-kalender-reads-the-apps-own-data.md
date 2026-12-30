@@ -24,10 +24,13 @@ Only the test dates had no home in the app, so they are the one thing added.
 - **The dates the Programme already had are loaded once, by the migration.** The seed cannot be applied
   again to the populated database, and a load that could be repeated would overwrite later edits.
 
-It is built in three steps, in this order: the table and its queries
-([#626](https://github.com/sugt-itb/sugt-itb-26/issues/626)), `/kalender` reading them with the sheet
-removed ([#627](https://github.com/sugt-itb/sugt-itb-26/issues/627)), and editing the dates on `/pretest`
-and `/posttest` ([#628](https://github.com/sugt-itb/sugt-itb-26/issues/628)).
+## In what order
+
+1. The table, its queries and the one-time load ([#626](https://github.com/sugt-itb/sugt-itb-26/issues/626)).
+2. `/kalender` reads the app's data and the sheet goes ([#627](https://github.com/sugt-itb/sugt-itb-26/issues/627)).
+   **Until it lands, `/kalender` still reads the sheet.**
+3. The dates are edited on `/pretest` and `/posttest` ([#628](https://github.com/sugt-itb/sugt-itb-26/issues/628)).
+   Until it lands, nothing in the app changes them.
 
 ## What is lost, and accepted
 

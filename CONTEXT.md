@@ -97,7 +97,7 @@ _Avoid_: score, result, mark (a Pretest completion is that it happened, not how 
 The counterpart to a **Pretest**, administered after the teaching, on the same grain and the same delivery-not-outcome footing. Its completions share the `assessment_completion` table (`kind = 'posttest'`), and a **Daring Editor** enters them on `/posttest` (ADR-0031).
 
 **Assessment Date**:
-A day on which a **School** has its **Pretest** or its **Posttest** for one **Stream**, shown as _Tanggal Pretest_ and _Tanggal Posttest_ ([ADR-0068](./docs/adr/0068-kalender-reads-the-apps-own-data.md)). A School may have several for one test and Stream. It carries no time and does not split Siswa from GTK-MS. It is **independent of completion**: a date ticks no box, a box needs no date, and dates never change **Kegiatan terlaksana**. Set by a **Daring Editor**; anyone signed in can read it.
+A day on which a **School** has its **Pretest** or its **Posttest** for one **Stream**; the UI terms are _Tanggal Pretest_ and _Tanggal Posttest_ ([ADR-0068](./docs/adr/0068-kalender-reads-the-apps-own-data.md)). A School may have several for one test and Stream. It carries no time and does not split Siswa from GTK-MS. It is **independent of completion**: a date ticks no box, a box needs no date, and dates never change **Kegiatan terlaksana**. Set by a **Daring Editor**; anyone signed in can read it.
 _Avoid_: Jadwal, test schedule
 
 **Kegiatan terlaksana**:
@@ -184,7 +184,7 @@ The **Grant** that lets a **Staff** Person **plan a Perjadin** ([ADR-0047](./doc
 _Avoid_: Editor (the Grant split in three; say which)
 
 **Daring Editor**:
-The **Grant** that lets a **Staff** Person **record, edit and delete online Sessions**, and mark one delivered or cancel it ([ADR-0047](./docs/adr/0047-planning-a-perjadin-and-online-sessions-need-the-editor-grant.md)), and keep **Pretest** and **Posttest** completion on `/pretest` and `/posttest`. It does not read the Dashboard ([ADR-0052](./docs/adr/0052-editor-splits-into-perjadin-daring-and-dashboard-editor.md)).
+The **Grant** that lets a **Staff** Person **record, edit and delete online Sessions**, and mark one delivered or cancel it ([ADR-0047](./docs/adr/0047-planning-a-perjadin-and-online-sessions-need-the-editor-grant.md)), keep **Pretest** and **Posttest** completion on `/pretest` and `/posttest`, and set **Assessment Dates**. It does not read the Dashboard ([ADR-0052](./docs/adr/0052-editor-splits-into-perjadin-daring-and-dashboard-editor.md)).
 _Avoid_: Editor (the Grant split in three; say which)
 
 **Dashboard Editor**:

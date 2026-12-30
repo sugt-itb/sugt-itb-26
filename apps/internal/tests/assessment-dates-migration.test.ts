@@ -63,7 +63,7 @@ describe("0064_assessment_dates", { timeout: 30_000 }, () => {
             where s.slug = ${slug} order by d.kind desc, d.stream desc, d.held_on`
         ).map((row) => row.line);
 
-      // The one School whose two Streams sit their Pretest on different days.
+      // The one School whose two Streams share no Pretest day.
       expect(await datesOf("sma-negeri-3-semarang")).toEqual([
         "pretest STEM 2026-09-22",
         "pretest Research 2026-09-18",
