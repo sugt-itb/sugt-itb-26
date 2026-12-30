@@ -2,7 +2,7 @@ import { AppShell } from "-/components/app-shell";
 import { parseSidebarState, SIDEBAR_STATE_COOKIE } from "-/components/sidebar-state";
 import { SignOutButton } from "-/components/sign-out-button";
 import { uploadGate } from "-/lib/drive/upload-gate";
-import { getPerson } from "-/lib/person";
+import { getPerson, pimpinanViewSwitch } from "-/lib/person";
 import { SIGN_IN_PATH } from "-/lib/sign-in-destination";
 import { canViewDashboard, canViewKeuangan, hasGrant } from "@sugt/db/queries";
 import { cookies } from "next/headers";
@@ -48,6 +48,9 @@ export default async function SignedInLayout({
   // expanded width on a collapsed reload (#359). No cookie, or an unknown value, is expanded.
   const sidebarState = parseSidebarState((await cookies()).get(SIDEBAR_STATE_COOKIE)?.value);
 
+  // Read apart from `person`, who is a Pimpinan without Grants while the view is on (#624).
+  const pimpinanView = await pimpinanViewSwitch();
+
   // The Pengaturan badge (#375): read only for an Administrator, the only viewer of that link — one
   // small single-row query, and none at all for anyone else.
   const canAdminister = hasGrant(person, "Administrator");
@@ -63,6 +66,7 @@ export default async function SignedInLayout({
       canAdminister={canAdminister}
       driveNeedsAttention={driveNeedsAttention}
       sidebarState={sidebarState}
+      pimpinanView={pimpinanView}
       footerAction={
         /* Sign-out ends the profile row of the shell's footer — the one `SidebarBody` the desktop
            sidebar and the mobile drawer both render (#122), so it is reachable in both, and on the

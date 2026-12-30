@@ -1,5 +1,5 @@
 import { SessionRecordDialog } from "-/components/record-forms";
-import type { SessionDetail } from "@sugt/db/queries";
+import type { Person, SessionDetail } from "@sugt/db/queries";
 
 /**
  * Who still owes what against this Session — now the **PIC's Session Record**, and nothing else.
@@ -11,8 +11,9 @@ import type { SessionDetail } from "@sugt/db/queries";
  * teachers list to render here. What survives is the Session Record the Staff PIC owes.
  *
  * A server component that renders a read-only list, plus one interactive leaf: beside the owed
- * Session Record, if the signed-in person is the one who owes it, the form to file it. `personId`
- * is that person's id — the form appears for their own Record and nobody else's.
+ * Session Record, if the signed-in person is the one who owes it, the form to file it. The form
+ * appears for their own Record and nobody else's, and only for Staff, as the write requires: an
+ * Administrator who is the PIC is a Pimpinan while Tampilan Pimpinan is on (#624).
  *
  * **The form is offered to the person the tool chases, which is narrower than who may file.**
  * `owed` names the PIC, empty until the Session is delivered (ADR-0009). The write is broader:
@@ -21,7 +22,7 @@ import type { SessionDetail } from "@sugt/db/queries";
  * one while the PIC's is the one chased. A non-PIC member's Session Record is therefore permitted by the write and has no screen here yet —
  * a stated boundary, not an oversight.
  */
-function SessionRecords({ session, personId }: { session: SessionDetail; personId: string }) {
+function SessionRecords({ session, person }: { session: SessionDetail; person: Person }) {
   return (
     <div className="border-b border-border px-4 py-5 sm:px-7">
       <h2 className="font-heading text-sm font-medium">Yang belum mengisi</h2>
@@ -55,7 +56,9 @@ function SessionRecords({ session, personId }: { session: SessionDetail; personI
                 only the person who owes the Record can file it, and the write refuses anyone else
                 regardless.
               */}
-              {owed.personId === personId && <SessionRecordDialog sessionId={session.id} />}
+              {person.role === "Staff" && owed.personId === person.id && (
+                <SessionRecordDialog sessionId={session.id} />
+              )}
             </li>
           ))}
         </ul>

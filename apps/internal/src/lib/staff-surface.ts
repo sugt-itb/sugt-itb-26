@@ -33,7 +33,9 @@ import { forbidden } from "next/navigation";
  *
  * Reaching it is still a bug or an attack rather than a user state — the surfaces behind
  * it are **absent** for a Teaching Team member, not disabled — so this renders a refusal
- * and does not try to be helpful about it.
+ * and does not try to be helpful about it. The exception is an Administrator with Tampilan Pimpinan
+ * on (#624), saving from a tab opened before the switch or opening a closed page by its address: the
+ * same 403, which is what a Pimpinan gets.
  *
  * It translates the **Grant** refusal too. `NotGrantedError` (ADR-0028) is the sibling of
  * `NotStaffError` at the same `@sugt/db` choke point — a Grant is a second, additive access axis —

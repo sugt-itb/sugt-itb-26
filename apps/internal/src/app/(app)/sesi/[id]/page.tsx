@@ -108,7 +108,7 @@ export default async function Page({ params }: PageProps<"/sesi/[id]">) {
 
       <SessionRecords
         session={session}
-        personId={person.id}
+        person={person}
       />
 
       {/*
