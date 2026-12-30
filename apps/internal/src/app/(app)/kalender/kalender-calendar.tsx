@@ -10,11 +10,12 @@ import { CalendarMonthNav } from "-/app/(app)/_calendar/calendar-month-nav";
 import { DayEventList } from "-/app/(app)/_calendar/calendar-ui";
 import { eventsOverflow } from "-/app/(app)/_calendar/events-overflow";
 import { useMonthView } from "-/app/(app)/_calendar/use-month-view";
-import type { JadwalEvent, JadwalSchedule } from "-/lib/jadwal-sheet";
 import { Card, CardContent, CardHeader, CardTitle } from "@sugt/ui/components/card";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@sugt/ui/components/sheet";
 import { cn } from "@sugt/ui/lib/utils";
 import { useEffect, useState } from "react";
+
+import type { KalenderEntry, KalenderSchedule } from "./kalender-derive";
 
 /** Named-event pills a cell shows before it collapses the rest into "(+N)": two on desktop, none on
  *  the narrow phone column, where the "(+N)" count carries the whole day. Both counts feed the shared
@@ -38,16 +39,15 @@ function useIsDesktop(): boolean {
 }
 
 /**
- * **The `/kalender` month view** — a full-width, GNOME-calendar-style grid whose events come **live
- * from the Jadwal Google Sheet** (#258), not the database. Each day shows one neutral pill per
- * School with a cell that day (School name only; the old Cluster colour coding is gone — it no longer
- * maps to sheet data), collapsing to a "(+N)" link past the per-breakpoint cap.
+ * **The `/kalender` month view** — a full-width, GNOME-calendar-style grid of the
+ * Programme's Sessions, Pretests and Posttests (#627). Each day shows one neutral pill per activity,
+ * with the School's name and no colour coding, collapsing to a "(+N)" link past the per-breakpoint
+ * cap. A School with two activities on one day has two pills.
  *
  * Clicking anywhere on a day (or the "+N" link) selects it and opens a **detail panel**: a persistent
- * right-side aside on desktop, a bottom drawer on mobile, both listing each School's name and its full
- * schedule text with line breaks preserved. Paging (‹ / › and **Hari ini**) is pure view-state via
- * the shared `_calendar` core — the sheet feed already covers every date, so it never refetches.
- * A `null` `error` renders normally; a non-null one shows an inline banner above the grid.
+ * right-side aside on desktop, a bottom drawer on mobile, both listing each activity through
+ * `DayEventList`. Paging (‹ / › and **Hari ini**) is pure view-state via
+ * the shared `_calendar` core — the schedule already covers every date, so it never refetches.
  *
  * **Desktop (`lg+`) is fit-to-viewport (#278), which diverges from the app-wide document-scroll
  * pattern.** The page root (see `page.tsx`) clamps to `h-dvh`; here the layout fills that height and
@@ -60,11 +60,9 @@ function useIsDesktop(): boolean {
  */
 export function KalenderCalendar({
   schedule,
-  error,
   today,
 }: {
-  schedule: JadwalSchedule;
-  error: string | null;
+  schedule: KalenderSchedule;
   today: string;
 }) {
   const { view, selected, select, goToday, prevMonth, nextMonth } = useMonthView(today);
@@ -86,11 +84,6 @@ export function KalenderCalendar({
     // body and the detail panel become their own scroll regions. Below `lg` this is a plain stack.
     <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row lg:items-stretch">
       <Card className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
-        {error && (
-          <div className="mx-6 mt-6 rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            {error}
-          </div>
-        )}
         <CalendarMonthNav
           view={view}
           onToday={goToday}
@@ -185,9 +178,9 @@ export function KalenderCalendar({
 }
 
 /** The detail panel's body: a prompt when no day is selected, the empty-day line when the selected
- *  day has no schedule, otherwise the per-School list. Shared by the desktop aside and mobile drawer
+ *  day has no activity, otherwise the list. Shared by the desktop aside and mobile drawer
  *  so the two never diverge. */
-function PanelBody({ date, events }: { date: string | null; events: readonly JadwalEvent[] }) {
+function PanelBody({ date, events }: { date: string | null; events: readonly KalenderEntry[] }) {
   if (!date) {
     return <p className="text-sm text-muted-foreground">Pilih tanggal untuk melihat kegiatan.</p>;
   }
@@ -198,7 +191,7 @@ function PanelBody({ date, events }: { date: string | null; events: readonly Jad
 }
 
 /**
- * One month cell: the date number, then up to two School pills (none on mobile) with a
+ * One month cell: the date number, then up to two pills (none on mobile) with a
  * "(+N)" link for the rest. The whole cell is a button — clicking it, a pill or the
  * link selects the day and opens the detail panel; an empty day selects too (its panel reads "no
  * activity"), so there is no separate empty-vs-full behaviour.
@@ -213,7 +206,7 @@ function DayCell({
   day: CalendarDay;
   isToday: boolean;
   isSelected: boolean;
-  events: JadwalEvent[];
+  events: KalenderEntry[];
   onSelect: () => void;
 }) {
   // Below `lg` the cell keeps its fixed min-height (`min-h-16`, `md:min-h-24`). On `lg+` the grid
@@ -260,7 +253,7 @@ function DayCell({
               they all collapse away and the mobile "(+N)" link carries the whole day's count. */}
           {desktop.shown.map((event, i) => (
             <EventPill
-              key={i}
+              key={event.key}
               event={event}
               className={i >= PILLS_MOBILE ? "hidden md:block" : undefined}
             />
@@ -283,12 +276,12 @@ function DayCell({
   );
 }
 
-/** One School pill: the School's name, in a single uniform neutral style, truncated so a long name
- *  never widens the cell. No colour coding — the sheet carries no Cluster taxonomy. */
-function EventPill({ event, className }: { event: JadwalEvent; className?: string }) {
+/** One activity's pill: its School's name, in a single uniform neutral style, truncated so a long name
+ *  never widens the cell. What the activity is shows in the detail panel, not here. */
+function EventPill({ event, className }: { event: KalenderEntry; className?: string }) {
   return (
     <span className={cn("block truncate rounded bg-muted px-1 py-0.5 text-xs", className)}>
-      {event.school}
+      {event.schoolName}
     </span>
   );
 }

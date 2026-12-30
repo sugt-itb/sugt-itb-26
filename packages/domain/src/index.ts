@@ -52,7 +52,8 @@ export type PretestParticipantType = (typeof PRETEST_PARTICIPANT_TYPES)[number];
  * The two assessments whose administration this tool tracks — whether a Pretest or Posttest was
  * *administered* to a cohort at a School (yes/no), never scores or outcomes (ADR-0031, reconciling
  * ADR-0009's "delivery, not outcomes"). `pretest` is entered on `/pretest` and `posttest` on
- * `/posttest` (#578). Values a column may hold, mirrored by `assessment_completion_kind_check`.
+ * `/posttest` (#578). Values a column may hold, mirrored by `assessment_completion_kind_check` and
+ * `assessment_date_kind_check`.
  */
 export const ASSESSMENT_KINDS = ["pretest", "posttest"] as const;
 export type AssessmentKind = (typeof ASSESSMENT_KINDS)[number];
@@ -180,15 +181,26 @@ export function formatWallClockTime(time: string): string {
 }
 
 /**
- * A Session's start time in its own Time Zone: `"09:00 WIT"`. The `time` is a Postgres
- * `time` value local to the School, and the zone is the School's Province's.
+ * A Session's start time in its own Time Zone: `"09:00 WIT"`. The `time` is a Postgres `time` value
+ * read in that zone: the School's Province's for an offline Session, WIB for an online one.
  */
 export function formatSessionStartTime(time: string, zone: TimeZone): string {
   return `${formatWallClockTime(time)} ${zone}`;
 }
 
 /**
- * The same, followed by the WIB equivalent where the School is not on WIB —
+ * When a Session starts, as minutes after midnight **WIB on its own date** — what orders Sessions in
+ * different Time Zones by when they actually happen. It does not wrap: 00:30 WIT is -90, since it is
+ * still the evening before in WIB.
+ */
+export function sessionStartInWibMinutes(time: string, zone: TimeZone): number {
+  return (
+    wallClockToMinutes(time) - (TIME_ZONE_OFFSET_HOURS[zone] - TIME_ZONE_OFFSET_HOURS.WIB) * 60
+  );
+}
+
+/**
+ * `formatSessionStartTime`, followed by the WIB equivalent where the School is not on WIB —
  * `"09:00 WIT · 07:00 WIB"` — so a reader in Jakarta knows when the Session actually is.
  * On WIB it is just `formatSessionStartTime`, since the equivalent would repeat it.
  *
@@ -198,9 +210,7 @@ export function formatSessionStartTime(time: string, zone: TimeZone): string {
 export function formatSessionStartTimeWithWib(time: string, zone: TimeZone): string {
   const local = formatSessionStartTime(time, zone);
   if (zone === "WIB") return local;
-  const wibMinutes =
-    wallClockToMinutes(time) - (TIME_ZONE_OFFSET_HOURS[zone] - TIME_ZONE_OFFSET_HOURS.WIB) * 60;
-  return `${local} · ${minutesToHhMm(wibMinutes)} WIB`;
+  return `${local} · ${minutesToHhMm(sessionStartInWibMinutes(time, zone))} WIB`;
 }
 
 /** A Postgres `time` value the Indonesian way, with a dot: `"08.00"`. No zone. */
@@ -315,8 +325,8 @@ export const PERJADIN_ROLE_LABELS: Record<Role, string> = {
  *   any grant check without holding that grant's own row.
  * - **Perjadin Editor** — plans a Perjadin and writes every Perjadin, not only those whose Group the
  *   Person is in (ADR-0047, ADR-0048).
- * - **Daring Editor** — `/pretest`, `/posttest` and the online Sessions: recording, editing,
- *   deleting, Tandai terlaksana and Batalkan Sesi on one.
+ * - **Daring Editor** — `/pretest` and `/posttest`, their boxes and their dates, and the online
+ *   Sessions: recording, editing, deleting, Tandai terlaksana and Batalkan Sesi on one.
  * - **Dashboard Editor** — writes the Persiapan Program tab's Preparation Cards, and **implies
  *   Dashboard Viewer** (`GRANT_IMPLIED_BY`, beside `hasGrant`).
  * - **Dashboard Viewer** — may read the Dashboard, and nothing more. A Pimpinan never holds it —

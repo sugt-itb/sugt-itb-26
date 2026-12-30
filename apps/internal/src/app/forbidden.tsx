@@ -9,7 +9,9 @@ import Link from "next/link";
  * choke point exists precisely because a layout does not gate a write.
  *
  * The copy says the screen is Staff-only and stops. Reaching this is a bug or an
- * attack rather than a user state: money surfaces are **absent** for a Teaching Team
+ * attack rather than a user state, with one exception: an Administrator with Tampilan Pimpinan on
+ * who opens a closed page by its address, or saves from a tab opened before the switch (#624). The
+ * link below takes them back to a page that has the switch. For anyone else money surfaces are **absent** for a Teaching Team
  * member, not offered and refused, so there is nothing here for them to do
  * differently and a page that suggested otherwise would be inventing a workflow.
  */

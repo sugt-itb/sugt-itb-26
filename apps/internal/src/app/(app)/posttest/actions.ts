@@ -2,13 +2,18 @@
 
 import { requirePerson } from "-/lib/person";
 import { staffSurface } from "-/lib/staff-surface";
-import { setAssessmentCompletion, type SetAssessmentCompletionResult } from "@sugt/db/queries";
+import {
+  setAssessmentCompletion,
+  type SetAssessmentCompletionResult,
+  setAssessmentDates,
+  type SetAssessmentDatesResult,
+} from "@sugt/db/queries";
 import { revalidatePath } from "next/cache";
 
-import type { AssessmentBoxInput } from "../_assessment/assessment-derive";
+import type { AssessmentBoxInput, AssessmentDatesInput } from "../_assessment/assessment-derive";
 
 /**
- * **The `/posttest` grid's one write** (#578) — `setPretestCompletionAction`'s twin, with `kind`
+ * **The `/posttest` grid's tick** (#578) — `setPretestCompletionAction`'s twin, with `kind`
  * fixed to `"posttest"` on the server. The same `requireGrant(person, "Daring Editor")` inside the
  * write is the enforcement, and `staffSurface` turns its refusal into a 403.
  *
@@ -25,5 +30,19 @@ export async function setPosttestCompletionAction(
   );
   revalidatePath("/posttest");
   revalidatePath("/");
+  return result;
+}
+
+/** **The `/posttest` grid's Ubah tanggal** (#628) — `setPretestDatesAction`'s twin. */
+export async function setPosttestDatesAction(
+  input: AssessmentDatesInput,
+): Promise<SetAssessmentDatesResult> {
+  const person = await requirePerson();
+
+  const result = await staffSurface(() =>
+    setAssessmentDates(person, { ...input, kind: "posttest" }),
+  );
+  revalidatePath("/posttest");
+  revalidatePath("/kalender");
   return result;
 }

@@ -8,7 +8,6 @@ import {
   SESSIONS_PER_SCHOOL,
   STREAMS,
   type SessionMode,
-  type Stream,
 } from "@sugt/domain";
 
 import {
@@ -16,6 +15,7 @@ import {
   completionKey,
   completionKeySet,
   ASSESSMENT_COLUMNS,
+  STREAM_DISPLAY,
 } from "./_assessment/assessment-derive";
 import type { Warning } from "./dashboard-state";
 
@@ -169,12 +169,6 @@ export function pivotByCluster(clusters: Cluster[], sesiRows: MatrixRow[]): Pivo
     })),
   };
 }
-
-/** The stream's on-screen label — English in code (`Stream`), Indonesian on screen: `Research` → "Riset". */
-const STREAM_DISPLAY = { STEM: "STEM", Research: "Riset" } as const satisfies Record<
-  Stream,
-  string
->;
 
 /**
  * One assessment table (#313): Klaster rows down, the four `STREAMS × PRETEST_PARTICIPANT_TYPES`

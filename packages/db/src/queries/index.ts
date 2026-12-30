@@ -119,6 +119,13 @@ export {
   type SetAssessmentCompletionResult,
 } from "./assessment-completion";
 export {
+  assessmentDates,
+  setAssessmentDates,
+  type AssessmentDate,
+  type SetAssessmentDatesInput,
+  type SetAssessmentDatesResult,
+} from "./assessment-dates";
+export {
   assessmentEditorData,
   type AssessmentCluster,
   type AssessmentEditorData,
@@ -278,6 +285,12 @@ export {
   type PreparationSettingsItem,
   type PreparationSettingsPerjadin,
 } from "./preparation-settings";
+export {
+  kalenderData,
+  type KalenderAssessmentDate,
+  type KalenderData,
+  type KalenderSession,
+} from "./kalender";
 export { onlineSessionDirectory, type DirectoryOnlineSession } from "./online-session-directory";
 export {
   createSessionMaterial,
