@@ -19,8 +19,9 @@ export const metadata: Metadata = { title: "Pretest" };
  * (#322, ADR-0037); this surface goes further — it is a data-entry tool with nothing to show a
  * non-holder — so it gates *rendering* on the Daring Editor Grant (an Administrator implies it, `hasGrant`)
  * and `forbidden()`s everyone else into a 403. That is a courtesy gate: `requireGrant` inside
- * `setAssessmentCompletion` and `setAssessmentDates` is the real enforcement, since a layout does not run before a Server Action. The sidebar hides the link from
- * the same non-holders (`sidebar-items.ts`), so the 403 is only ever reached by a direct URL.
+ * `setAssessmentCompletion` and `setAssessmentDates` is the real enforcement, since a layout does not
+ * run before a Server Action. The sidebar hides the link from the same non-holders
+ * (`sidebar-items.ts`), so the 403 is only ever reached by a direct URL.
  */
 export default async function Page() {
   const person = await requirePerson();

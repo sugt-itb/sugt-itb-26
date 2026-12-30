@@ -4,6 +4,7 @@ import {
   datesToSave,
   type DraftDate,
   draftOf,
+  emptyRow,
   refusalOf,
   repeatedDates,
 } from "-/app/(app)/_assessment/assessment-dates-draft";
@@ -46,6 +47,16 @@ describe("draftOf", () => {
     expect(draft.STEM.map((row) => row.value)).toEqual(["2026-09-18", "2026-09-19"]);
     expect(draft.Research.map((row) => row.value)).toEqual(["2026-09-18"]);
     expect(new Set([...draft.STEM, ...draft.Research].map((row) => row.id)).size).toBe(3);
+  });
+});
+
+describe("emptyRow", () => {
+  it("is empty, with an id no row of either Stream has", () => {
+    const draft = draftOf({ STEM: ["2026-09-18"], Research: ["2026-09-18", "2026-09-19"] });
+    const row = emptyRow(draft);
+    expect(row.value).toBe("");
+    expect([...draft.STEM, ...draft.Research].map(({ id }) => id)).not.toContain(row.id);
+    expect(emptyRow({ STEM: [], Research: [] })).toEqual({ id: 0, value: "" });
   });
 });
 

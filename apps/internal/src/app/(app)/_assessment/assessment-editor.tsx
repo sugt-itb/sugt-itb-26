@@ -38,10 +38,10 @@ const COLUMN_COUNT = ASSESSMENT_COLUMNS.length + 2;
 /**
  * **The `/pretest` and `/posttest` editor grid** — one row per School under its Cluster heading, four
  * checkboxes each (STEM·Siswa, STEM·GTK-MS, Research·Siswa, Research·GTK-MS) and then the School's
- * dates for this test, a name-search box above. Each checkbox writes on its own through the grant-gated Server Action, optimistically, with
- * no bulk save — the same `useOptimistic` + `useTransition` shape as `GrantToggles` on the roster:
- * the box flips at once, and the action's `revalidatePath` of its own route re-reads the true rows so
- * the optimistic set falls back to them. Presence of a completion = ticked; un-ticking removes it.
+ * dates for this test, a name-search box above. Each checkbox writes on its own through the
+ * grant-gated Server Action, optimistically, with no bulk save — the same `useOptimistic` +
+ * `useTransition` shape as `GrantToggles` on the roster: the box flips at once, and the action's
+ * `revalidatePath` of its own route re-reads the true rows so the optimistic set falls back to them. Presence of a completion = ticked; un-ticking removes it.
  *
  * The dates are the opposite: they are edited in a dialog and saved together with its Simpan (#628).
  * Boxes and dates are independent.
@@ -190,7 +190,8 @@ function ClusterGroup({
       </TableRow>
       {schools.map((school) => (
         <TableRow key={school.id}>
-          <TableCell className="font-medium">{school.name}</TableCell>
+          {/* Wraps, so that Tanggal is on screen beside the sidebar on a laptop. */}
+          <TableCell className="min-w-40 font-medium whitespace-normal">{school.name}</TableCell>
           {ASSESSMENT_COLUMNS.map((column) => {
             const key = completionKey(school.id, column.stream, column.participantType);
             return (
@@ -236,8 +237,8 @@ function SchoolDates({
 }) {
   const saved = datesOf(dates, school.id);
   return (
-    <div className="flex items-center justify-between gap-4">
-      <ul className="min-w-56 whitespace-normal tabular-nums">
+    <div className="flex items-center justify-between gap-3">
+      <ul className="min-w-36 whitespace-normal tabular-nums">
         {STREAMS.map((stream) => (
           <li key={stream}>
             <span className="text-muted-foreground">{STREAM_DISPLAY[stream]}</span>{" "}

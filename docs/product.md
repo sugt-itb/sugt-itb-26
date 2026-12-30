@@ -314,8 +314,9 @@ before teaching, the Posttest after it.
   first — `STEM 2026-09-18, 2026-09-19`, or "—" for none — and an **Ubah** button.
 - **Ubah opens "Ubah tanggal Pretest"** (or Posttest) with a **STEM** and a **Riset** list, each with date
   inputs, a remove button per date and **Tambah tanggal**. Nothing is saved until **Simpan**, and closing
-  any other way discards the changes. An empty input is ignored, the same date twice in one Stream
-  blocks Simpan, and removing every date is allowed. If a save fails, the dialog stays open with what was
+  any other way discards the changes. An empty input is ignored, but a half-filled
+  one stops the save. The same date twice in one Stream
+  blocks Simpan. Removing every date is allowed. If a save fails, the dialog stays open with what was
   typed.
 - **Dates and boxes are independent.** Any date is allowed, past or future. Saving one ticks nothing,
   ticking needs none, and dates change no progress figure.

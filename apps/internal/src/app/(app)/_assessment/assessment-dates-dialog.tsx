@@ -57,6 +57,7 @@ export function AssessmentDatesDialog({
   const [draft, setDraft] = useState<DatesDraft>(() => draftOf(saved));
   const [refusal, setRefusal] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
+  const body = useRef<HTMLDivElement>(null);
 
   const test = ASSESSMENT_KIND_DISPLAY[kind];
   const blocked = STREAMS.some((stream) => repeatedDates(draft[stream]).size > 0);
@@ -67,6 +68,16 @@ export function AssessmentDatesDialog({
   }
 
   function submit() {
+    // A date with only some of its parts filled in reads as "", the same as an empty one. Leaving it out
+    // of the save would delete a saved date somebody was halfway through changing, so it stops the save.
+    const unfinished = [...(body.current?.querySelectorAll("input") ?? [])].find(
+      (input) => input.validity.badInput,
+    );
+    if (unfinished) {
+      setRefusal("Ada tanggal yang belum lengkap. Lengkapi atau hapus, lalu simpan lagi.");
+      unfinished.focus();
+      return;
+    }
     startSaving(async () => {
       try {
         const refused = refusalOf(
@@ -112,7 +123,7 @@ export function AssessmentDatesDialog({
           <DialogDescription>{school.name}</DialogDescription>
         </DialogHeader>
 
-        <DialogBody>
+        <DialogBody ref={body}>
           {refusal !== null && (
             <Alert variant="destructive">
               <AlertTitle>Tanggal gagal disimpan.</AlertTitle>

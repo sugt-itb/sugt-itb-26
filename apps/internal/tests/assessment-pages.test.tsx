@@ -17,10 +17,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addCluster, addProvince, addSchool, resetDatabase } from "./support/fixtures";
 
 /**
- * **`/pretest` and `/posttest`, each with its own Server Actions** (#578, #628). Both render the one shared
- * editor, so what is proved here is that each route reads and writes only its own `kind`, that the
- * kind is the server's to choose, and that a Person without the Grant cannot write by calling an
- * action directly.
+ * **`/pretest` and `/posttest`, each with its own Server Actions** (#578, #628). Both render the
+ * one shared editor, so what is proved here is that each route reads and writes only its own `kind`,
+ * that the kind is the server's to choose, and that a Person without the Grant cannot write by calling
+ * an action directly.
  */
 
 vi.mock("-/lib/person", () => ({ requirePerson: vi.fn() }));
