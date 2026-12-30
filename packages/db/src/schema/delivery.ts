@@ -82,9 +82,9 @@ export const session = pgTable(
     // not on a Session.
     heldOn: date("held_on").notNull(),
     // A wall-clock start time: in the School's Time Zone for an offline Session, in WIB for an
-    // online one (#283). NOT NULL immediately — no Session exists in any live database, so there is
+    // online one (#283). NOT NULL from the start — no Session existed in any live database, so there was
     // nothing to backfill, and a nullable column would take a null on the first row written and keep
-    // it. `time` without a zone by design: the zone is the Province's or WIB, never stored.
+    // it. `time` without a zone by design: the zone follows from the mode and the School's Province.
     startsAt: time("starts_at").notNull(),
     // An online Session's end time (#283), a wall-clock `time` in WIB
     // like its `starts_at`. **Nullable, and required only for online at the app layer** — every Session that

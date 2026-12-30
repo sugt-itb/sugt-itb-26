@@ -181,8 +181,8 @@ export function formatWallClockTime(time: string): string {
 }
 
 /**
- * A Session's start time in its own Time Zone: `"09:00 WIT"`. The `time` is a Postgres
- * `time` value local to the School, and the zone is the School's Province's.
+ * A Session's start time in its own Time Zone: `"09:00 WIT"`. The `time` is a Postgres `time` value
+ * read in that zone: the School's Province's for an offline Session, WIB for an online one.
  */
 export function formatSessionStartTime(time: string, zone: TimeZone): string {
   return `${formatWallClockTime(time)} ${zone}`;

@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  addAssessmentBoxes,
   addCluster,
   addOfflineSession,
   addPerjadin,
@@ -111,15 +112,16 @@ describe("kalenderData", () => {
       kind: "pretest",
       dates: [{ stream: "Research", heldOn: "2026-09-18" }],
     });
-    expect((await kalenderData(signedIn)).assessmentDates).toEqual([
-      {
-        schoolId,
-        schoolName: "SMA Timur",
-        kind: "pretest",
-        stream: "Research",
-        heldOn: "2026-09-18",
-      },
-    ]);
+    const row = {
+      schoolId,
+      schoolName: "SMA Timur",
+      kind: "pretest",
+      stream: "Research",
+      heldOn: "2026-09-18",
+    };
+    expect((await kalenderData(signedIn)).assessmentDates).toEqual([row]);
+    await addAssessmentBoxes(schoolId, "pretest", 4);
+    expect((await kalenderData(signedIn)).assessmentDates).toEqual([row]);
   });
 });
 

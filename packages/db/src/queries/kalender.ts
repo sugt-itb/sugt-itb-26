@@ -19,6 +19,8 @@ import { sessionTimeZoneExpr } from "./session-time-zone";
  *
  * Open to any signed-in Person, a Pimpinan included: this is delivery data (ADR-0004).
  */
+
+/** One Session that is not cancelled. */
 export type KalenderSession = {
   id: string;
   schoolName: string;
@@ -31,6 +33,7 @@ export type KalenderSession = {
   timeZone: TimeZone;
 };
 
+/** One Assessment Date with its School's name. */
 export type KalenderAssessmentDate = {
   /** Tells apart two Schools of one name when a day's STEM and Research are merged. */
   schoolId: string;
@@ -45,6 +48,7 @@ export type KalenderData = {
   assessmentDates: KalenderAssessmentDate[];
 };
 
+/** Everything the Kalender shows, unordered. */
 export async function kalenderData(_caller: Person): Promise<KalenderData> {
   const [sessions, assessmentDates] = await Promise.all([
     db

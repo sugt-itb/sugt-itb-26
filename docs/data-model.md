@@ -554,20 +554,20 @@ a different hour and an online Session is held at a moment somebody has to be to
 `held_on` is not a `timestamptz` survives that intact, and is why the time is stored beside the
 date rather than folded into it: **an offline Session's `starts_at` is wall-clock time local to the
 School**, and the zone that makes it meaningful is `province.time_zone`, reached through
-`school.province_code`.
-A `timestamptz` would store an instant, which means every write converts on the way in and every
-read converts on the way out, and any reader who forgets is silently wrong by up to two hours.
+`school.province_code`. A `timestamptz` would store an instant, which means every write converts on
+the way in and every read converts on the way out, and any reader who forgets is silently wrong by up
+to two hours.
 A bare `time` says 09:00 and means 09:00 to the people in the room.
 
 **An online Session's times are always WIB** (#283), wherever the School is, because one Zoom host in
-WIB runs online delivery. So `mode` decides how `starts_at` is read, and a query that returns both modes
-returns the zone with the time (`sessionTimeZoneExpr` in `packages/db`). **The conversion is a rendering
+WIB runs online delivery. So `mode` decides how `starts_at` is read, and `sessionTimeZoneExpr` in
+`packages/db` is that rule in SQL, for a query that returns both modes. **The conversion is a rendering
 concern**: a Session's time is shown with its zone attached — "09:00 WIT" — and screens read by
 Bandung-based Staff show the WIB equivalent alongside it when an offline Session's School is not on WIB.
 Nothing stores the second number.
 
-`starts_at` is NOT NULL. It is affordable because no Session exists yet in any live database, and
-it is worth spending that one-off affordance on: a nullable start time acquires a null on the
+`starts_at` is NOT NULL. It was affordable because no Session existed yet in any live database, and
+it was worth spending that one-off affordance on: a nullable start time acquires a null on the
 first row written and keeps it forever, and every screen then has to render "time unknown".
 
 **`ends_at` is nullable and online-required at the application layer (#283).** It was added after
