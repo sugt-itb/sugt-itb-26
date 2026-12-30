@@ -812,6 +812,7 @@ export async function resetDatabase() {
       public."transaction",
       public."transaction_evidence",
       public."assessment_completion",
+      public."assessment_date",
       public."preparation_card",
       public."preparation_checklist_item",
       public."drive_connection",

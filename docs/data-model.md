@@ -814,6 +814,44 @@ open to any signed-in Person; the one write (tick/un-tick) opens with `requireGr
 
 ---
 
+### Assessment Dates
+
+The days on which a School has its **Pretest** or **Posttest**, per Stream
+([ADR-0068](./adr/0068-kalender-reads-the-apps-own-data.md), #626).
+
+```sql
+create table assessment_date (
+  id         uuid primary key default gen_random_uuid(),
+  school_id  uuid not null references school (id) on delete cascade,
+  stream     text not null,
+  kind       text not null,
+  held_on    date not null,
+
+  constraint assessment_date_day_key
+    unique (school_id, kind, stream, held_on),
+  constraint assessment_date_stream_check
+    check (stream in ('STEM', 'Research')),
+  constraint assessment_date_kind_check
+    check (kind in ('pretest', 'posttest'))
+);
+```
+
+The grain is **(School × kind × Stream × date)**, so a School may have several dates for one test and
+Stream. There is no time and no Siswa/GTK-MS split. Any date is allowed, past or future.
+
+**It is separate from `assessment_completion` because the two are independent.** That table says a test
+was administered to one cohort; this one says which days it is on. A date ticks no box, a tick needs no
+date, and no progress figure reads this table. A date column on the completion would have tied them
+together, at a grain (participant type) the dates do not have.
+
+`setAssessmentDates` replaces one School's whole list for one kind and opens with `requireGrant(caller,
+"Daring Editor")`. It locks the School's row, so of two people saving at once the last wins whole. Reads
+are open to any signed-in Person. Nothing here is written to the Activity Log.
+
+**Migration 0064 loaded the dates the Programme already had, once**: 199 rows for the forty-seven Schools.
+It stops with an error if only some of those Schools exist, and loads nothing if none do. A new database
+is migrated before it is seeded, so it starts with no Assessment Dates.
+
 ## The four evaluations
 
 A Session is judged from three vantage points, and a Perjadin from a fourth. Each has its own
