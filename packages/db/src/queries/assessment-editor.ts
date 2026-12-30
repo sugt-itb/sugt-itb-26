@@ -4,17 +4,19 @@ import { asc } from "drizzle-orm";
 import { db } from "../client";
 import { cluster, school } from "../schema/reference";
 import { assessmentCompletions, type AssessmentCompletion } from "./assessment-completion";
+import { assessmentDates, type AssessmentDate } from "./assessment-dates";
 import type { Person } from "./caller";
 
 /**
- * **The `/pretest` and `/posttest` editors' payload** (tickets #247, #578). The one round trip behind
- * the grant-gated completion grid: the four Clusters, all forty-seven Schools with their Cluster, and
- * the completions of the one `kind` asked for that are already ticked.
+ * **The `/pretest` and `/posttest` editors' payload** (tickets #247, #578, #628). The one round
+ * trip behind the grant-gated grid: the four Clusters, all forty-seven Schools with their Cluster, and
+ * of the one `kind` asked for, the completions already ticked and the Assessment Dates.
  *
  * **Reading is open** to any signed-in Person, like the Dashboard's rows — each page gates
  * *rendering* on the Daring Editor Grant as a courtesy, but the read itself carries no guard (the
- * write does, via `setAssessmentCompletion`). It reuses the tested `assessmentCompletions` read and
- * keeps only the rows of `kind`, so a grid cannot accidentally reflect the other assessment's rows.
+ * writes do, in `setAssessmentCompletion` and `setAssessmentDates`). It reuses the tested
+ * `assessmentCompletions` and `assessmentDates` reads and keeps only the rows of `kind`, so a grid
+ * cannot accidentally reflect the other assessment's rows.
  *
  * The `scope` aggregate returns the same Cluster+School shape, but it takes a `ServiceCaller` (the
  * public wire contract) — an internal page holding a `Person` needs its own read, so this is it,
@@ -28,6 +30,8 @@ export type AssessmentEditorData = {
   schools: AssessmentSchool[];
   /** The already-ticked boxes, as bare tuples. Every `kind` is the one asked for. */
   completions: AssessmentCompletion[];
+  /** Every School's dates for this test. Every `kind` is the one asked for. */
+  dates: AssessmentDate[];
 };
 
 export async function assessmentEditorData(
@@ -46,5 +50,7 @@ export async function assessmentEditorData(
 
   const completions = (await assessmentCompletions(caller)).filter((c) => c.kind === kind);
 
-  return { clusters, schools, completions };
+  const dates = (await assessmentDates(caller)).filter((d) => d.kind === kind);
+
+  return { clusters, schools, completions, dates };
 }

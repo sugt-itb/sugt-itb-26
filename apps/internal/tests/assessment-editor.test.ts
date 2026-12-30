@@ -1,4 +1,9 @@
-import { assessmentEditorData, setAssessmentCompletion, type Person } from "@sugt/db/queries";
+import {
+  assessmentEditorData,
+  setAssessmentCompletion,
+  setAssessmentDates,
+  type Person,
+} from "@sugt/db/queries";
 import type { Grant } from "@sugt/domain";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -6,9 +11,10 @@ import { addCluster, addProvince, addSchool, resetDatabase } from "./support/fix
 
 /**
  * **The `/pretest` and `/posttest` editors' read** (#247, #578) — `assessmentEditorData` returns the
- * Clusters, the Schools with their Cluster, and the already-ticked completions **of the one kind
- * asked for**, open to any signed-in Person (the page gates rendering, not the read). The write it
- * composes with (`setAssessmentCompletion`) is guarded and covered in `assessment-completion.test.ts`.
+ * Clusters, the Schools with their Cluster, and the already-ticked completions and Assessment Dates
+ * **of the one kind asked for**, open to any signed-in Person (the page gates rendering, not the
+ * read). The writes it composes with are guarded, and covered in `assessment-completion.test.ts` and
+ * `assessment-dates.test.ts`.
  */
 function caller(grants: Grant[], id = "00000000-0000-0000-0000-0000000000e1"): Person {
   return { id, fullName: "Orang", email: "orang@ditsama.itb.ac.id", role: "Staff", grants };
@@ -79,6 +85,29 @@ describe("assessmentEditorData", () => {
 
     expect((await assessmentEditorData(caller([]), "pretest")).completions).toEqual([pretest]);
     expect((await assessmentEditorData(caller([]), "posttest")).completions).toEqual([posttest]);
+  });
+
+  it("returns only the Assessment Dates of the kind asked for", async () => {
+    const { bandung } = await seedSchools();
+    const editor = caller(["Daring Editor"]);
+    const row = { schoolId: bandung.id, stream: "STEM" } as const;
+    for (const [kind, heldOn] of [
+      ["pretest", "2026-09-18"],
+      ["posttest", "2026-12-04"],
+    ] as const) {
+      await setAssessmentDates(editor, {
+        schoolId: bandung.id,
+        kind,
+        dates: [{ stream: "STEM", heldOn }],
+      });
+    }
+
+    expect((await assessmentEditorData(caller([]), "pretest")).dates).toEqual([
+      { ...row, kind: "pretest", heldOn: "2026-09-18" },
+    ]);
+    expect((await assessmentEditorData(caller([]), "posttest")).dates).toEqual([
+      { ...row, kind: "posttest", heldOn: "2026-12-04" },
+    ]);
   });
 
   it("reflects an un-tick by dropping the row from completions", async () => {

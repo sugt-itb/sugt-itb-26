@@ -1,5 +1,12 @@
 # The /kalender schedule is read from a link-shared Google Sheet, per request
 
+> **Superseded for `/kalender` by [ADR-0068](./0068-kalender-reads-the-apps-own-data.md).** The
+> calendar reads the app's own Sessions and Assessment Dates (#627), and the sheet's reader and
+> `JADWAL_SHEET_CSV_URL` are gone from the code. The body is kept as the point-in-time record, and as
+> the background to how `/keuangan` reads a link-shared copy
+> ([ADR-0064](./0064-keuangan-displays-the-block-b-tab-of-finances-spreadsheet.md),
+> [ADR-0066](./0066-keuangan-reads-finances-lpj-workbook-as-xlsx.md)).
+
 `/kalender` shows the Programme's activity schedule — which school has what on which day. That
 schedule is maintained by DITSAMA in an online Google Spreadsheet (the "Jadwal" tab), edited by
 hand as trips and Sessions are arranged. The calendar's source of truth is therefore that

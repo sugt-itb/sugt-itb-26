@@ -45,13 +45,17 @@ export type Caller =
  * [#24](https://github.com/mafiefa02/sugt/issues/24).
  *
  * `role` is write-once — six composite foreign keys into `person (id, role)` default
- * to `NO ACTION` — so nothing re-reads it within a session.
+ * to `NO ACTION` — so a Person's stored Role never changes. **The one here can still differ from it
+ * between two requests**: while an Administrator has the Pimpinan View on, resolution hands over
+ * `role: "Pimpinan"` and no Grants, under their own `id` (#624, ADR-0028). So take the Role from the
+ * caller you were given, never from an earlier request or by looking the `id` up again.
  *
  * `grants` is the **second, additive access axis** (ADR-0028), threaded onto the caller exactly
  * as `role` is: resolution reads it once per request and hands it here, so a guard that takes a
  * `Person` has the grants in hand and stays synchronous (`hasGrant`/`requireGrant` in
  * `./staff-only.ts`). Grants are **Staff-only** — a Pimpinan resolves with an empty list because
- * the assign path refuses a non-Staff target — so a non-empty `grants` implies `role === "Staff"`,
+ * the assign path refuses a non-Staff target, and an Administrator with the Pimpinan View on because
+ * resolution sets theirs aside — so a non-empty `grants` implies `role === "Staff"`,
  * but the guard never trusts that implication: it asserts the role itself first.
  */
 export type Person = {
@@ -59,7 +63,7 @@ export type Person = {
   fullName: string;
   email: string;
   role: Role;
-  /** The Grants this Person holds, read at resolution. Empty for anyone with none — never `null`. */
+  /** The Grants this Person has for this request, read at resolution. Empty for anyone with none — never `null`. */
   grants: readonly Grant[];
 };
 

@@ -139,6 +139,28 @@ under the line's receipts. Until it is over, the popup cannot be closed (its clo
 disabled, and Esc and a click outside do nothing), its fields are disabled,
 and reloading or closing the tab asks first. Then everything unlocks and the usual result shows.
 
+### Tampilan Pimpinan — an Administrator sees the app as a Pimpinan
+
+**Only an Administrator has the switch** (#624). It sits in the sidebar's footer, directly above Mode
+Gelap, as a row labelled **Tampilan Pimpinan**; on the collapsed sidebar it is an icon button above the
+theme button, filled while on; and on a phone it is in the drawer, with a small "Tampilan Pimpinan"
+badge in the top bar while it is on. Everyone else sees nothing, not a disabled control.
+
+**While it is on, the whole app treats them as a Pimpinan**: the sidebar, pages, exports and buttons,
+and the server refuses the writes it refuses a Pimpinan. What a Pimpinan can do stays available, such as
+issuing a feedback QR and opening Lihat arsip. They stay themselves: their own name shows, with
+"Pimpinan" under it. Nothing is stored about it and the Log has no entry.
+
+**Switching keeps the page**, filters included. Turning it on from a page a Pimpinan cannot open —
+`/pendamping`, `/pretest`, `/posttest`, `/orang`, `/log`, `/pengaturan`, `/perjadin/baru`,
+`/perjadin/pengaturan` or `/sesi-daring/baru` — lands on `/` instead. Opening one of those by its
+address while it is on answers as it does for a Pimpinan, and the 403's "Kembali ke Dashboard" leads
+back to the switch. Turning it off always stays on the page.
+
+**It lasts until it is turned off, the Person signs out, or the browser session ends**, and covers every
+tab of that browser. A tab opened before the switch keeps its old buttons until it reloads; saving from
+it answers 403. A browser set to restore its last session may keep it on after it is closed.
+
 ### Coverage view — the landing screen
 
 Every School with its delivered count, grouped by Cluster. Answers "where are we
@@ -247,10 +269,34 @@ plus its completed assessment units, over 10, as the Dashboard does across the P
 - **The figure is not capped**, as the Session limit is deliberately unenforced. A School that
   over-delivers can read above its true progress, or above 10.
 
-### Pretest and Posttest — which Schools have had each test
+### Kalender — what happens on which day
+
+`/kalender` is a month view of the Programme's **Sessions** and its Schools' **Pretest** and
+**Posttest** days (#627, [ADR-0068](./adr/0068-kalender-reads-the-apps-own-data.md)). It reads what the
+app already stores and keeps nothing of its own, so a Session moved or cancelled elsewhere is right on
+the next visit. Everyone signed in can open it.
+
+Each day shows neutral pills with the School's name, then "(+N)" for the rest; a phone shows only the
+"(+N)". Choosing a day lists its activities in a panel, on the right on a laptop and in a drawer from
+the bottom on a phone:
+
+| Activity          | Day                 | Label                                                                         | Time                                                            |
+| ----------------- | ------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Offline Session   | its date            | `Sesi luring`                                                                 | `09:00 WIB`, or `09:00 WIT · 07:00 WIB` at a School outside WIB |
+| Online Session    | its date            | `Sesi daring`                                                                 | `20:00–22:15 WIB`, or `20:00 WIB` when it has no end time       |
+| Pretest, Posttest | the Assessment Date | `Pretest STEM dan Riset`, `Pretest STEM` or `Pretest Riset`; `Posttest` alike | none                                                            |
+
+- **A Session links to its page.** A test has no page, so it has no link.
+- **STEM and Riset on one day are one entry** per School and test. Otherwise a School with two
+  activities on a day has two entries, and both count towards the pills and "(+N)".
+- **A day reads Pretest, Posttest, then Sessions by when they actually start**, whatever their zones.
+- **Cancelled Sessions are hidden.** A test's day shows whether or not its boxes are ticked.
+- **Upcoming Sesi daring do not appear**, because an online Session is recorded only after it happened.
+
+### Pretest and Posttest — which Schools have had each test, and when
 
 `/pretest` and `/posttest` are where a Daring Editor records that a School's Pretest or Posttest was
-administered (#247, #578). The two screens are the same grid, and each shows and changes only its own
+administered (#247, #578), and keeps the days it is on (#628). The two screens are the same grid, and each shows and changes only its own
 test. They are separate pages because the tests fall at different points in the Programme: the Pretest
 before teaching, the Posttest after it.
 
@@ -259,13 +305,23 @@ before teaching, the Posttest after it.
 - **One row per School, under its Cluster's heading**, with four checkboxes: STEM · Siswa, STEM ·
   GTK-MS, Research · Siswa and Research · GTK-MS. **Cari sekolah** narrows the rows by School name, and
   a Cluster with no match disappears.
-- **Every tick saves at once.** There is no Simpan button. Un-ticking removes the record. If a save
+- **Every tick saves at once**, with no Simpan button. Un-ticking removes the record. If a save
   fails the box goes back and the page says so.
 - **A tick means the test was held, never how anyone did.** No score is asked for or stored.
 - **Neither test waits for anything.** A Posttest box can be ticked with no Pretest ticked and no
   Session delivered, on any date.
+- **A Tanggal column** follows the boxes: the School's dates for this test, one line per Stream, earliest
+  first — `STEM 2026-09-18, 2026-09-19`, or "—" for none — and an **Ubah** button.
+- **Ubah opens "Ubah tanggal Pretest"** (or Posttest) with a **STEM** and a **Riset** list, each with date
+  inputs, a remove button per date and **Tambah tanggal**. Nothing is saved until **Simpan**, and closing
+  any other way discards the changes. An empty input is ignored, but a half-filled
+  one stops the save. The same date twice in one Stream
+  blocks Simpan. Removing every date is allowed. If a save fails, the dialog stays open with what was
+  typed.
+- **Dates and boxes are independent.** Any date is allowed, past or future. Saving one ticks nothing,
+  ticking needs none, and dates change no progress figure.
 
-The Dashboard, `/sekolah` and Detail Sekolah read the same boxes.
+The Dashboard, `/sekolah` and Detail Sekolah read the same boxes. The dates appear on `/kalender`.
 
 ### Pendamping — your own trips
 
@@ -425,12 +481,12 @@ of this list before settling it.
 A School receives **eight**: two offline, six online. Each teaches all three of its
 Classes.
 
-**A Session has a date and a start time, and the time is the School's.** 09:00 at a School in
+**A Session has a date and a start time, and an offline one's time is the School's.** 09:00 at a School in
 Papua is not 09:00 to the professor reading the screen in Bandung, so a time is only
 meaningful with its zone attached and is always shown that way — "09:00 WIT". Which zone comes
 from the School's Province, since no Indonesian province straddles a boundary. Screens read
-from Bandung show the WIB equivalent alongside it. This holds for online Sessions too: the
-stored time is the School's, so it means one thing whichever mode a Session is.
+from Bandung show the WIB equivalent alongside it. **An online Session is the exception: its times
+are always WIB**, wherever the School is (#283), because one Zoom host in WIB runs them all.
 
 A Session comes into existence **when it is written**, never before. The full eight are not laid
 out in advance with target dates, because those dates would be invented and a schedule nobody

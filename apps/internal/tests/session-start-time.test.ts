@@ -2,6 +2,7 @@ import {
   formatSessionStartTime,
   formatSessionStartTimeWithWib,
   formatWallClockTime,
+  sessionStartInWibMinutes,
 } from "@sugt/domain";
 import { describe, expect, it } from "vitest";
 
@@ -50,5 +51,17 @@ describe("formatSessionStartTimeWithWib", () => {
   it("wraps across midnight — 00:30 WIT is 22:30 WIB the day before", () => {
     expect(formatSessionStartTimeWithWib("00:30", "WIT")).toBe("00:30 WIT · 22:30 WIB");
     expect(formatSessionStartTimeWithWib("01:00", "WITA")).toBe("01:00 WITA · 00:00 WIB");
+  });
+});
+
+/** What the Kalender orders a day by (#627): a moment, so unlike the text above it never wraps. */
+describe("sessionStartInWibMinutes", () => {
+  it("counts from midnight WIB on the Session's own date", () => {
+    expect(sessionStartInWibMinutes("07:30:00", "WIB")).toBe(450);
+    expect(sessionStartInWibMinutes("09:30:00", "WIT")).toBe(450);
+  });
+
+  it("goes below zero for a start that is still the day before in WIB", () => {
+    expect(sessionStartInWibMinutes("00:30", "WIT")).toBe(-90);
   });
 });
