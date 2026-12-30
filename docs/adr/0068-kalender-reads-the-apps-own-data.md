@@ -28,7 +28,6 @@ Only the test dates had no home in the app, so they are the one thing added.
 
 1. The table, its queries and the one-time load ([#626](https://github.com/sugt-itb/sugt-itb-26/issues/626)).
 2. `/kalender` reads the app's data and the sheet goes ([#627](https://github.com/sugt-itb/sugt-itb-26/issues/627)).
-   **Until it lands, `/kalender` still reads the sheet.**
 3. The dates are edited on `/pretest` and `/posttest` ([#628](https://github.com/sugt-itb/sugt-itb-26/issues/628)).
    Until it lands, nothing in the app changes them.
 

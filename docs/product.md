@@ -269,6 +269,30 @@ plus its completed assessment units, over 10, as the Dashboard does across the P
 - **The figure is not capped**, as the Session limit is deliberately unenforced. A School that
   over-delivers can read above its true progress, or above 10.
 
+### Kalender — what happens on which day
+
+`/kalender` is a month view of the Programme's **Sessions** and its Schools' **Pretest** and
+**Posttest** days (#627, [ADR-0068](./adr/0068-kalender-reads-the-apps-own-data.md)). It reads what the
+app already stores and keeps nothing of its own, so a Session moved or cancelled elsewhere is right on
+the next visit. Everyone signed in can open it.
+
+Each day shows neutral pills with the School's name, then "(+N)" for the rest; a phone shows only the
+"(+N)". Choosing a day lists its activities in a panel, on the right on a laptop and in a drawer from
+the bottom on a phone:
+
+| Activity          | Day                 | Label                                                                         | Time                                                            |
+| ----------------- | ------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Offline Session   | its date            | `Sesi luring`                                                                 | `09:00 WIB`, or `09:00 WIT · 07:00 WIB` at a School outside WIB |
+| Online Session    | its date            | `Sesi daring`                                                                 | `20:00–22:15 WIB`, or `20:00 WIB` when it has no end time       |
+| Pretest, Posttest | the Assessment Date | `Pretest STEM dan Riset`, `Pretest STEM` or `Pretest Riset`; `Posttest` alike | none                                                            |
+
+- **A Session links to its page.** A test has no page, so it has no link.
+- **STEM and Riset on one day are one entry** per School and test. Otherwise a School with two
+  activities on a day has two entries, and both count towards the pills and "(+N)".
+- **A day reads Pretest, Posttest, then Sessions by when they actually start**, whatever their zones.
+- **Cancelled Sessions are hidden.** A test's day shows whether or not its boxes are ticked.
+- **Upcoming Sesi daring do not appear**, because an online Session is recorded only after it happened.
+
 ### Pretest and Posttest — which Schools have had each test
 
 `/pretest` and `/posttest` are where a Daring Editor records that a School's Pretest or Posttest was
@@ -447,12 +471,12 @@ of this list before settling it.
 A School receives **eight**: two offline, six online. Each teaches all three of its
 Classes.
 
-**A Session has a date and a start time, and the time is the School's.** 09:00 at a School in
+**A Session has a date and a start time, and an offline one's time is the School's.** 09:00 at a School in
 Papua is not 09:00 to the professor reading the screen in Bandung, so a time is only
 meaningful with its zone attached and is always shown that way — "09:00 WIT". Which zone comes
 from the School's Province, since no Indonesian province straddles a boundary. Screens read
-from Bandung show the WIB equivalent alongside it. This holds for online Sessions too: the
-stored time is the School's, so it means one thing whichever mode a Session is.
+from Bandung show the WIB equivalent alongside it. **An online Session is the exception: its times
+are always WIB**, wherever the School is (#283), because one Zoom host in WIB runs them all.
 
 A Session comes into existence **when it is written**, never before. The full eight are not laid
 out in advance with target dates, because those dates would be invented and a schedule nobody

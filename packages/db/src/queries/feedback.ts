@@ -28,6 +28,7 @@ import { province, school, subCluster } from "../schema/reference";
 import { perjadin } from "../schema/travel";
 import type { Person, UnifiedDashboardCaller } from "./caller";
 import { tripSchoolNames } from "./perjadin-naming";
+import { sessionTimeZoneExpr } from "./session-time-zone";
 import { canSeeFeedbackSource } from "./staff-only";
 
 /**
@@ -162,13 +163,6 @@ function participantTypeCondition(participantType: FeedbackParticipantType): SQL
     ? inArray(participantFeedback.classKind, PARTICIPANT_TYPE_CLASSES[participantType])
     : sql`false`;
 }
-
-/**
- * A Session's zone as the screen shows it: an **online** Session is always WIB (CONTEXT.md, Session;
- * #283), an offline one is in its School's Province's zone. Reads `session` and `province`, so the
- * enclosing query joins both.
- */
-const sessionTimeZoneExpr = sql<TimeZone>`case when ${session.mode} = 'online' then 'WIB' else ${province.timeZone} end`;
 
 /**
  * **Each of `schoolIds`' live Sessions' Sesi** (ADR-0027), by Session id: the School's date rank

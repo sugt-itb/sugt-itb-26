@@ -37,7 +37,7 @@ read-only view, and for nothing else.
 - **The spreadsheet is the source of truth.** Its Realisasi is unrelated to the `transaction` table:
   a trip's **Uang Perjalanan Terpakai** and the sheet can differ, and neither feeds the other.
 - **It reads a link-shared copy's CSV export**, as [ADR-0033](./0033-kalender-schedule-is-a-link-shared-google-sheet.md)
-  does for `/kalender`: a plain `fetch`, no credentials, the existing `parseCsv`, no new package and no
+  did for `/kalender`: a plain `fetch`, no credentials, the existing `parseCsv`, no new package and no
   environment variable. Rejected:
   - **the Sheets API**, with an API key or the company Drive connection: it needs a credential, and
     its storage and rotation;

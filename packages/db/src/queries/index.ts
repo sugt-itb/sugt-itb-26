@@ -285,6 +285,12 @@ export {
   type PreparationSettingsItem,
   type PreparationSettingsPerjadin,
 } from "./preparation-settings";
+export {
+  kalenderData,
+  type KalenderAssessmentDate,
+  type KalenderData,
+  type KalenderSession,
+} from "./kalender";
 export { onlineSessionDirectory, type DirectoryOnlineSession } from "./online-session-directory";
 export {
   createSessionMaterial,
